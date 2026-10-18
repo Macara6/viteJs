@@ -2,6 +2,7 @@
 import {
   cancelInvoiceAPI,
   checkSecretKeyStatus,
+  clientInvoiceAPI,
   deleteInvoiceAPI,
   fetchInvoiceDetail,
   fetchInvoicesAllUsers,
@@ -511,6 +512,33 @@ const isGenerating = ref(false);
   
 }
 
+const isGeneratingInvoice = ref(false)
+
+async function downloadInvoice() {
+   isGeneratingInvoice.value = true
+  try{
+
+      const pdfBlob = await clientInvoiceAPI({
+      invoice_id:selectedInvoices.value
+    })
+    const blob = new Blob( [pdfBlob], { type: 'application/pdf' } );
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'factures.pdf';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  }catch(error){
+    
+  }finally{
+    isGeneratingInvoice.value = false;
+  }
+
+ 
+}
+
 async function downloadPDF() {
   const element = document.getElementById('cashout-pdf-content');
   if (!element) return;
@@ -907,15 +935,15 @@ onMounted(async () => {
  
               <div class="company-info">
                 <div class="company-name">
-                  {{ userProfile?.entrep_name || 'Entreprise non définie' }}
+                  {{ selectedUserProfile?.entrep_name || 'Entreprise non définie' }}
                 </div>
                 <div class="company-meta">
-                  <span>{{ userProfile?.adress || '—' }}</span>
-                  <span>Tél : {{ userProfile?.phone_number || '—' }}</span>
-                  <span>ID Nat : {{ userProfile?.id_nat || '—' }}</span>
-                  <span>N° Impôt : {{ userProfile?.impot_number || '—' }}</span>
-                  <span>RCCM : {{ userProfile?.rccm_number || '—' }}</span>
-                  <span>Devise : {{ userProfile?.currency_preference || '—' }}</span>
+                  <span>{{ selectedUserProfile?.adress || '—' }}</span>
+                  <span>Tél : {{ selectedUserProfile?.phone_number || '—' }}</span>
+                  <span>ID Nat : {{ selectedUserProfile?.id_nat || '—' }}</span>
+                  <span>N° Impôt : {{ selectedUserProfile?.impot_number || '—' }}</span>
+                  <span>RCCM : {{ selectedUserProfile?.rccm_number || '—' }}</span>
+                  <span>Devise : {{ invoices.find(c => c.id === selectedInvoices)?.cashier_currency || '' }}</span>
                   <span>Taux : {{ invoices.find(c => c.id === selectedInvoices)?.exchange_rate || '—' }}</span>
                 </div>
               </div>
@@ -981,7 +1009,7 @@ onMounted(async () => {
                         Cadeau
                       </span>
                       <span v-else class="price-text">
-                        {{ userProfile?.currency_preference }}
+                        {{ invoices.find(c => c.id === selectedInvoices)?.cashier_currency || '' }}
                         {{ formatPrice(slotProps.data.price) }}
                       </span>
                     </template>
@@ -1080,11 +1108,11 @@ onMounted(async () => {
                       <div class="total-values">
                         <span class="total-main bold primary">
                           {{ invoices.find(c => c.id === selectedInvoices)?.cashier_currency || '' }}
-                          {{ formatPrice(invoices.find(c => c.id === selectedInvoices)?.total_amount) }}
+                          {{ formatPrice((invoices.find(c => c.id === selectedInvoices)?.total_amount - (calculateReduction(invoices.find(c => c.id === selectedInvoices)?.points_used))) ) }}
                         </span>
                         <span class="total-conv">
                           ({{
-                             exchangeRate(invoices.find(c => c.id === selectedInvoices)?.total_amount,
+                             exchangeRate((invoices.find(c => c.id === selectedInvoices)?.total_amount - (calculateReduction(invoices.find(c => c.id === selectedInvoices)?.points_used))),
                              invoices.find(c => c.id === selectedInvoices)?.exchange_rate
                              ) 
                           }})
@@ -1165,9 +1193,13 @@ onMounted(async () => {
             <button class="btn-close-modal" @click="showModal = false">
               Fermer
             </button>
-            <button class="btn-download" @click="downloadPDF">
-              Télécharger PDF
-            </button>
+            <Button
+             label="Télécharger PDF"
+             class="btn-download"
+            :loading="isGeneratingInvoice"
+            @click="downloadInvoice" 
+            />
+             
           </div>
  
         </Dialog>
@@ -1447,6 +1479,7 @@ onMounted(async () => {
   border: 1px solid var(--ink);
   border-radius: 999px;
 }
+
 .badge-valid { background: #fff; color: var(--ink); }
 .badge-cancel { background: #fff; color: var(--ink); text-decoration: line-through; }
  
@@ -1657,6 +1690,5 @@ onMounted(async () => {
     padding-left: 0;
   }
 }
-
 
 </style>

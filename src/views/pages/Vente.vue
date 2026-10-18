@@ -906,282 +906,259 @@ async function generatePdfInvoice(invoice) {
 
       
 </script>
-
 <template>
- <div class="pos-shell">
-
-  <!-- ══════════════════ SECTION PRODUITS ══════════════════ -->
-  <div class="pos-panel products-panel">
-
-    <!-- Header produits -->
-    <div class="panel-header">
-      <div class="panel-title">
-        <i class="pi pi-box"></i>
-        <span>Produits</span>
-      </div>
-      <Button
-        icon="pi pi-refresh"
-        text
-        rounded
-        class="refresh-btn"
-        v-tooltip.bottom="'Actualiser'"
-        @click="forceRefreshProducts"
-      />
-    </div>
-
-    <!-- Recherche -->
-    <div class="search-row">
-
-      <div class="search-field">
-        <i class="pi pi-search search-icon"></i>
-        <InputText
-          v-model="filters.global.value"
-          placeholder="Rechercher..."
-          class="search-input"
-        />
-      </div>
-
-      <div class="search-field">
-        <i class="pi pi-barcode search-icon"></i>
-        <InputText
-          ref="barcodeInput"
-          v-model="barcodeSearch"
-          placeholder="Code-barres..."
-          class="search-input"
-        />
-      </div>
-    </div>
-
-    <!-- Table produits -->
-    <div class="table-wrapper">
-
-      <DataTable
-        :value="filterProducts()"
-        :rows="8"
-        :paginator="true"
-        :filters="filters"
-        dataKey="id"
-        responsiveLayout="scroll"
-        class="pos-table"
-      >
-
-        <Column field="name" header="Produit" />
-        <Column field="price" header="Prix">
-          <template #body="{ data }">
-            <span class="price-tag">
-              {{ formatPrice(data.price) }} {{ userProfile?.currency_preference || '' }}
-            </span>
-          </template>
-        </Column>
-        <Column header="">
-          <template #body="{ data }">
-            <div class="action-btns">
-              <button class="btn-add" @click="addToInvoice(data)">
-                <i class="pi pi-cart-plus"></i> Ajouter
-              </button>
-              <button class="btn-gift" @click="addGiftToInvoice(data)">
-                <i class="pi pi-gift"></i>
-              </button>
-            </div>
-          </template>
-        </Column>
-      </DataTable>
-    </div>
-  </div>
-
-  <!-- ══════════════════ SECTION FACTURE ══════════════════ -->
-  <div class="pos-panel invoice-panel">
-
-    <!-- Header facture -->
-    <div class="panel-header">
-      <div class="panel-title">
-        <i class="pi pi-receipt"></i>
-        <span>Nouvelle facture</span>
-      </div>
-     <div class="pending-wrapper">
-      <Button
-        label="En attente"
-        icon="pi pi-clock"
-        class="pending-btn"
-        @click="showPendingDialog = true"
-      />
-
-      <Badge
-        v-if="pendingCount > 0"
-        :value="pendingCount"
-        severity="danger"
-        class="pending-badge"
-      />
-    </div>
-      
-    </div>
-
-    <!-- Client -->
-    <div class="client-section">
-      <div class="field-group">
-        <label class="field-label">Téléphone</label>
-        <InputText
-          v-model="clientPhone"
-          placeholder="Numéro de téléphone..."
-          class="field-input"
-          @blur="searchCustomerByPhone"
-        />
-      </div>
-<!-- Nouveau client -->
-<div v-if="isNewCustomer" class="new-customer-box">
-  <div class="new-customer-badge">
-    <i class="pi pi-user-plus"></i> Nouveau client
-  </div>
-  <div class="new-customer-fields">
-    <InputText v-model="clientName" placeholder="Nom" class="field-input" />
-    <InputText v-model="clientLastName" placeholder="Post-nom" class="field-input" />
-    <Dropdown
-      v-model="clientSexe"
-      :options="customerSexe"
-      placeholder="Sexe"
-      optionLabel="label"
-      optionValue="value"
-      class="field-input"
-    />
-  </div>
-  <button class="btn-save-customer" @click="saveNewCustomer">
-    <i class="pi pi-check-circle"></i> Enregistrer
-  </button>
-</div>
-
-<div class="field-group">
-  <label class="field-label">Client</label>
-  <div class="client-inputs">
-    <InputText v-model="clientName" placeholder="Nom du client..." class="field-input" />
-    <InputText
-      v-if="customer"
-      v-model="clientInfo"
-      readonly
-      class="field-input field-readonly"
-    />
-  </div>
-</div>
-
-<!-- Items facture -->
-<div class="invoice-items">
-  <DataTable
-    :value="invoiceItems"
-    dataKey="product.id"
-    :virtualScroll="true"
-    scrollHeight="220px"
-    class="pos-table items-table"
-  >
-    <Column field="product.name" header="Produit" style="width:35%; min-width:90px" />
-
-    <Column header="Qté" style="width:90px; min-width:90px">
-      <template #body="{ data }">
-        <div class="qty-control">
-          <button
-            class="qty-btn"
-            @click="data.quantity > 1 ? updateQuantity(data, data.quantity - 1) : null"
-          >−</button>
-          <InputNumber
-            v-model.number="data.quantity"
-            class="qty-input"
-            @input="updateQuantity(data, data.quantity)"
-            @blur="handleBlurQuantity(data)"
-          />
-          <button
-            class="qty-btn qty-btn-plus"
-            @click="updateQuantity(data, data.quantity + 1)"
-          >+</button>
+  <div class="pos-shell">
+ 
+    <!-- ══════════════════ SECTION PRODUITS ══════════════════ -->
+    <section class="pos-panel products-panel">
+ 
+      <header class="panel-header">
+        <div class="panel-title">
+          <i class="pi pi-box"></i>
+          <span>Produits</span>
         </div>
-      </template>
-    </Column>
-
-    <Column field="price" header="P.U" style="width:20%; min-width:60px">
-      <template #body="{ data }">
-        <span class="price-cell">{{ formatPrice(data.price) }}</span>
-      </template>
-    </Column>
-
-    <Column header="Total" style="width:22%; min-width:65px">
-      <template #body="{ data }">
-        <span class="price-cell total-cell">
-          {{ formatPrice(data.quantity * data.price) }}
-        </span>
-      </template>
-    </Column>
-
-    <Column style="width:28px">
-      <template #body="{ data }">
-        <button class="btn-remove" @click="removeFromInvoice(data.product.id)">
-          <i class="pi pi-times"></i>
+        <Button
+          icon="pi pi-refresh"
+          text
+          rounded
+          class="refresh-btn"
+          v-tooltip.bottom="'Actualiser'"
+          @click="forceRefreshProducts"
+        />
+      </header>
+ 
+      <div class="search-row">
+        <div class="search-field">
+          <i class="pi pi-search search-icon"></i>
+          <InputText
+            v-model="filters.global.value"
+            placeholder="Rechercher un produit..."
+            class="search-input"
+          />
+        </div>
+        <div class="search-field">
+          <i class="pi pi-barcode search-icon"></i>
+          <InputText
+            ref="barcodeInput"
+            v-model="barcodeSearch"
+            placeholder="Code-barres..."
+            class="search-input"
+          />
+        </div>
+      </div>
+ 
+      <!-- Produits en cartes, 2 par ligne -->
+      <div class="products-wrapper">
+        <DataView
+          :value="filterProducts()"
+          layout="grid"
+          :rows="12"
+          :paginator="true"
+          dataKey="id"
+          class="products-view"
+        >
+          <template #grid="slotProps">
+            <!-- PrimeVue 3 : slotProps.data (1 produit) / PrimeVue 4 : slotProps.items (liste) -->
+            <template v-for="data in (slotProps.items ?? (slotProps.data ? [slotProps.data] : []))" :key="data.id">
+              <div class="product-cell">
+                <article class="product-card">
+                  <h3 class="product-name">{{ data.name }}</h3>
+                  <p class="product-price">
+                    {{ formatPrice(data.price) }}
+                    <small>{{ userProfile?.currency_preference || '' }}</small>
+                  </p>
+                  <div class="product-actions">
+                    <button class="btn-add" @click="addToInvoice(data)">
+                      <i class="pi pi-cart-plus"></i> Ajouter
+                    </button>
+                    <button class="btn-gift" v-tooltip.top="'Offrir'" @click="addGiftToInvoice(data)">
+                      <i class="pi pi-gift"></i>
+                    </button>
+                  </div>
+                </article>
+              </div>
+            </template>
+          </template>
+        </DataView>
+      </div>
+    </section>
+ 
+    <!-- ══════════════════ SECTION FACTURE ══════════════════ -->
+    <section class="pos-panel invoice-panel">
+ 
+      <header class="panel-header">
+        <div class="panel-title">
+          <i class="pi pi-receipt"></i>
+          <span>Nouvelle facture</span>
+        </div>
+        <div class="pending-wrapper">
+          <Button
+            label="En attente"
+            icon="pi pi-clock"
+            class="pending-btn"
+            @click="showPendingDialog = true"
+          />
+          <Badge
+            v-if="pendingCount > 0"
+            :value="pendingCount"
+            severity="danger"
+            class="pending-badge"
+          />
+        </div>
+      </header>
+ 
+      <!-- Client -->
+      <div class="client-section">
+        <div class="field-group">
+          <label class="field-label">Téléphone</label>
+          <div class="input-icon">
+            <i class="pi pi-phone"></i>
+            <InputText
+              v-model="clientPhone"
+              placeholder="Numéro de téléphone..."
+              class="field-input"
+              @blur="searchCustomerByPhone"
+            />
+          </div>
+        </div>
+ 
+        <!-- Nouveau client -->
+        <div v-if="isNewCustomer" class="new-customer-box">
+          <div class="new-customer-badge">
+            <i class="pi pi-user-plus"></i> Nouveau client
+          </div>
+          <div class="new-customer-fields">
+            <InputText v-model="clientName" placeholder="Nom" class="field-input" />
+            <InputText v-model="clientLastName" placeholder="Post-nom" class="field-input" />
+            <Dropdown
+              v-model="clientSexe"
+              :options="customerSexe"
+              placeholder="Sexe"
+              optionLabel="label"
+              optionValue="value"
+              class="field-input"
+            />
+          </div>
+          <button class="btn-save-customer" @click="saveNewCustomer">
+            <i class="pi pi-check-circle"></i> Enregistrer
+          </button>
+        </div>
+ 
+        <div class="field-group">
+          <label class="field-label">Client</label>
+          <div class="client-inputs">
+            <InputText v-model="clientName" placeholder="Nom du client..." class="field-input" />
+            <InputText
+              v-if="customer"
+              v-model="clientInfo"
+              readonly
+              class="field-input field-readonly"
+            />
+          </div>
+        </div>
+      </div>
+ 
+      <!-- Articles de la facture -->
+      <div class="invoice-items">
+        <div v-if="!invoiceItems.length" class="items-empty">
+          <i class="pi pi-shopping-cart"></i>
+          <span> Ajoutez un produit depuis la liste.</span>
+        </div>
+ 
+        <div v-for="(data, idx) in invoiceItems" :key="data.product?.id ?? idx" class="item-row">
+          <div class="item-main">
+            <span class="item-name">{{ data.product?.name ?? data.name }}</span>
+            <span class="item-unit">{{ formatPrice(data.price) }} × {{ data.quantity }}</span>
+          </div>
+ 
+          <div class="qty-control">
+            <button
+              class="qty-btn"
+              @click="data.quantity > 1 ? updateQuantity(data, data.quantity - 1) : null"
+            >−</button>
+            <InputNumber
+              v-model.number="data.quantity"
+              class="qty-input"
+              @input="updateQuantity(data, data.quantity)"
+              @blur="handleBlurQuantity(data)"
+            />
+            <button
+              class="qty-btn qty-btn-plus"
+              @click="updateQuantity(data, data.quantity + 1)"
+            >+</button>
+          </div>
+ 
+          <span class="item-total">{{ formatPrice(data.quantity * data.price) }}</span>
+ 
+          <button class="btn-remove" v-tooltip.left="'Retirer'" @click="removeFromInvoice(data.product?.id)">
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+      </div>
+ 
+      <!-- Totaux -->
+      <div class="totals-section">
+        <div class="totals-grid">
+          <div class="total-row">
+            <span class="total-label">Sous-total</span>
+            <span class="total-value">{{ formatPrice(totalAmount) }} {{ userProfile?.currency_preference }}</span>
+            <span class="total-exchange">({{ exchangeRate(totalAmount) }})</span>
+          </div>
+          <div class="total-row tva-row">
+            <span class="total-label">TVA</span>
+            <span class="total-value danger">{{ formatPrice(tva_pro) }} {{ userProfile?.currency_preference }}</span>
+            <span class="total-exchange">({{ exchangeRate(tva_pro) }})</span>
+          </div>
+          <div v-if="pointsDiscount > 0" class="total-row discount-row">
+            <span class="total-label">Réduction pts</span>
+            <span class="total-value success">− {{ formatPrice(pointsDiscount) }} {{ userProfile?.currency_preference }}</span>
+            <span class="total-exchange">({{ exchangeRate(pointsDiscount) }})</span>
+          </div>
+          <div class="total-divider"></div>
+          <div v-if="pointsDiscount > 0" class="total-row final-row">
+            <span class="total-label">Total final</span>
+            <span class="total-value primary bold">{{ formatPrice(finalTotal) }} {{ userProfile?.currency_preference }}</span>
+            <span class="total-exchange">({{ exchangeRate(finalTotal) }})</span>
+          </div>
+          <div class="total-row reste-row">
+            <span class="total-label">Reste</span>
+            <span class="total-value danger bold">{{ formatPrice(change) }} {{ userProfile?.currency_preference }}</span>
+            <span class="total-exchange">({{ exchangeRate(change) }})</span>
+          </div>
+        </div>
+ 
+        <div class="payment-row">
+          <label class="field-label">Montant payé</label>
+          <InputNumber
+            v-model="amountPaid"
+            mode="decimal"
+            :maxFractionDigits="2"
+            locale="en-US"
+            :useGrouping="false"
+            class="payment-input"
+            inputClass="text-right"
+            @input="onInput"
+          />
+        </div>
+      </div>
+ 
+      <!-- Actions -->
+      <div class="invoice-actions">
+        <button class="action-btn cancel" @click="confirmCancelInvoice">
+          <i class="pi pi-times"></i> Annuler
         </button>
-      </template>
-    </Column>
-  </DataTable>
-</div>
-
-<!-- Totaux -->
-<div class="totals-section">
-  <div class="totals-grid">
-    <div class="total-row">
-      <span class="total-label">Sous-total</span>
-      <span class="total-value">{{ formatPrice(totalAmount) }} {{ userProfile?.currency_preference }}</span>
-      <span class="total-exchange">({{ exchangeRate(totalAmount) }})</span>
-    </div>
-    <div class="total-row tva-row">
-      <span class="total-label">TVA</span>
-      <span class="total-value danger">{{ formatPrice(tva_pro) }} {{ userProfile?.currency_preference }}</span>
-      <span class="total-exchange">({{ exchangeRate(tva_pro) }})</span>
-    </div>
-    <div v-if="pointsDiscount > 0" class="total-row discount-row">
-      <span class="total-label">Réduction pts</span>
-      <span class="total-value success">− {{ formatPrice(pointsDiscount) }} {{ userProfile?.currency_preference }}</span>
-      <span class="total-exchange">({{ exchangeRate(pointsDiscount) }})</span>
-    </div>
-    <div class="total-divider"></div>
-    <div v-if="pointsDiscount > 0" class="total-row final-row">
-      <span class="total-label">Total final</span>
-      <span class="total-value primary bold">{{ formatPrice(finalTotal) }} {{ userProfile?.currency_preference }}</span>
-      <span class="total-exchange">({{ exchangeRate(finalTotal) }})</span>
-    </div>
-    <div class="total-row reste-row">
-      <span class="total-label">Reste</span>
-      <span class="total-value danger bold">{{ formatPrice(change) }} {{ userProfile?.currency_preference }}</span>
-      <span class="total-exchange">({{ exchangeRate(change) }})</span>
-    </div>
-  </div>
-
-  <div class="payment-row">
-    <label class="field-label">Montant payé</label>
-    <InputNumber
-      v-model="amountPaid"
-      mode="decimal"
-      :maxFractionDigits="2"
-      locale="en-US"
-      :useGrouping="false"
-      class="payment-input"
-      inputClass="text-right"
-      @input="onInput"
-    />
-  </div>
-</div>
-
-<!-- Actions -->
-<div class="invoice-actions">
-  <button class="action-btn cancel" @click="confirmCancelInvoice">
-    <i class="pi pi-times"></i> Annuler
-  </button>
-  <button class="action-btn hold" @click="savePendingInvoice">
-    <i class="pi pi-shopping-bag"></i> En attente
-  </button>
-  <button v-if="customer" class="action-btn points" @click="showPointsDialog = true">
-    <i class="pi pi-star"></i> Points
-  </button>
-  <button class="action-btn pay" @click="createInvoice">
-    <i class="pi pi-money-bill"></i> Payer & imprimer
-  </button>
-</div>
-</div>
-  </div>
-
+        <button class="action-btn hold" @click="savePendingInvoice">
+          <i class="pi pi-shopping-bag"></i> En attente
+        </button>
+        <button v-if="customer" class="action-btn points" @click="showPointsDialog = true">
+          <i class="pi pi-star"></i> Points
+        </button>
+        <button class="action-btn pay" @click="createInvoice">
+          <i class="pi pi-money-bill"></i> Payer &amp; imprimer
+        </button>
+      </div>
+    </section>
+ 
 
 <Dialog
   header="Factures en attente"
@@ -1361,377 +1338,336 @@ async function generatePdfInvoice(invoice) {
 
   </div>
 
-</Dialog>
+ </Dialog>
 
   </div>
 </template>
 
 
 
-
 <style scoped>
-/* ── Shell ─────────────────────────────────────────────── */
 .pos-shell {
-  display: flex;
-  gap: 12px;
-  padding: 12px;
-  min-height: 100vh;
-  background: #f1f5f9;  /* ← était #0f1117 */
-  font-family: 'Inter', system-ui, sans-serif;
-}
-
-
-/* ── Panels ─────────────────────────────────────────────── */
-.pos-panel {
-  background: #ffffff;  /* ← était #1a1d27 */
-  border: 1px solid #e2e8f0;  /* ← était #2a2d3e */
-  border-radius: 16px;
+  --ink: #15302a;
+  --ink-soft: #2c4a42;
+  --bg: #eef1ef;
+  --surface: #ffffff;
+  --line: #dce3df;
+  --muted: #667a73;
+  --amber: #c98a1d;
+  --amber-bg: #fbf1dc;
+  --danger: #b93a2a;
+  --success: #1d7a4b;
+  --radius: 12px;
+ 
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 16px;
   padding: 16px;
+  background: var(--bg);
+  min-height: 100vh;
+  box-sizing: border-box;
+  color: var(--ink);
+}
+ 
+.pos-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
 }
-.products-panel { flex: 1.2; }
-.invoice-panel  { flex: 1; min-width: 360px; }
-
-/* ── Panel header ───────────────────────────────────────── */
+ 
 .panel-header {
-  border-bottom: 1px solid #e2e8f0;  /* ← était #2a2d3e */
-}
-
-.panel-title {
-  color: #1e293b;  /* ← était #e2e8f0 */
-}
-
-.panel-title .pi {
-  color: #6366f1;
-  font-size: 15px;
-}
-.refresh-btn { color: #6b7280 !important; }
-
-.pending-btn {
-  font-size: 12px !important;
-  color: #110f0c !important;
-  font-weight: 600 !important;
-  padding: 4px 8px !important;
-  background: #dcb507;
-  border-color:#dcb507 ;
-}
-
-/* ── Search ─────────────────────────────────────────────── */
-.search-row {
   display: flex;
-  gap: 8px;
-}
-.search-field {
-  flex: 1;
-  position: relative;
-  display: inline-flex;
   align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  background: var(--ink);
+  color: #fff;
 }
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.refresh-btn { color: #fff !important; }
+ 
+/* ───────── Recherche ───────── */
+.search-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 14px 18px 6px;
+}
+.search-field { position: relative; }
 .search-icon {
   position: absolute;
-  left: 10px;
-   color: #6b7280; /* couleur icône, ajuste selon ton thème */
-  pointer-events: none; /* pour que le clic passe à travers vers l'input */
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
   z-index: 1;
-  z-index: 1;
 }
-
-.search-input {
-  background: #f8fafc !important;  /* ← était #0f1117 */
-  border: 1px solid #e2e8f0 !important;
-  color: #1e293b !important;
-  padding-left: 36px; 
+.search-input { width: 100%; padding-left: 36px !important; border-radius: 10px !important; }
+ 
+/* ───────── Produits (cartes 2 par ligne) ───────── */
+.products-wrapper { padding: 8px 12px 12px; flex: 1; overflow-y: auto; }
+.products-view :deep(.p-dataview-content) { background: transparent; border: 0; padding: 0; }
+/* Le conteneur des cartes passe à la ligne : 3 cartes par ligne, de gauche à droite */
+.products-view :deep(.p-dataview-content) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
 }
-.search-input:focus {
-  border-color: #6366f1 !important;
-  box-shadow: 0 0 0 2px rgba(99,102,241,0.15) !important;
+/* PrimeVue 3 : conteneur interne ajouté autour des cartes */
+.products-view :deep(.p-dataview-content > div:not(.product-cell)) {
+  flex: 0 0 100%;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
 }
-
-/* ── Tables ─────────────────────────────────────────────── */
-.table-wrapper { flex: 1; overflow: auto; }
-.pos-table :deep(.p-datatable-thead > tr > th) {
-  background: #f8fafc !important;
-  color: #94a3b8 !important;
-  border-color: #e2e8f0 !important;
+.products-view :deep(.p-paginator) { background: transparent; border: 0; }
+ 
+.product-cell {
+  flex: 0 0 33.3333%;
+  max-width: 33.3333%;
+  width: 33.3333%;
+  padding: 6px;
+  box-sizing: border-box;
 }
-
-.pos-table :deep(.p-datatable-tbody > tr > td) {
-  color: #374151 !important;
-  border-color: #f1f5f9 !important;
-}
-
-.pos-table :deep(.p-datatable-tbody > tr:hover > td) {
-  background: #f1f5f9 !important;
-}
-
-.pos-table :deep(.p-paginator) {
-  color: #94a3b8 !important;
-}
-
-.pos-table :deep(.p-paginator .p-paginator-page.p-highlight) {
-  background: #6366f1 !important;
-  color: #fff !important;
-  border-radius: 6px !important;
-}
-
-/* ── Action buttons (products) ──────────────────────────── */
-.action-btns { display: flex; gap: 6px; align-items: center; }
-.btn-add {
-  display: flex; align-items: center; gap: 5px;
-  background: #0a7b1d;
-  color: #fff;
-  border: none; border-radius: 7px;
-  padding: 5px 11px; font-size: 12px; font-weight: 600;
-  cursor: pointer; transition: background .15s;
-}
-.btn-add:hover { background: #0fbc65; }
-.btn-gift {
-  background: #1e2130; border: 1px solid #2a2d3e;
-  color: #6b7280; border-radius: 7px;
-  padding: 5px 9px; cursor: pointer; font-size: 13px;
-  transition: all .15s;
-}
-.btn-gift {
-  background: #bf9106;
-  border: 1px solid #e2e8f0;
-  color: #f0f1f2;
-}
-
-/* ── Price tag ──────────────────────────────────────────── */
-.price-tag { color: #0c4041; font-weight: 600; font-size: 13px; }
-.price-cell { color: #9ca3af; font-size: 12px; }
-.total-cell { color: #e2e8f0; font-weight: 600; }
-
-/* ── Client section ─────────────────────────────────────── */
-.client-section { display: flex; flex-direction: column; gap: 8px; }
-.field-group { display: flex; flex-direction: column; gap: 4px; }
-
-.field-label { color: #94a3b8; }
-
-.field-input {
-  background: #f8fafc !important;
-  border: 1px solid #e2e8f0 !important;
-  color: #1e293b !important;
-}
-
-
-.field-label { color: #94a3b8; }
-.client-inputs { display: flex; gap: 8px; }
-
-.new-customer-box {
-  background: #1c1a0d;
-  border: 1px solid #3d3400;
-  border-radius: 10px;
+.product-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 12px;
-  display: flex; flex-direction: column; gap: 7px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  border-left: 4px solid var(--ink);
 }
-.new-customer-badge {
-  font-size: 10px; font-weight: 700; color: #f59e0b;
-  text-transform: uppercase; letter-spacing: 0.08em;
-  margin-bottom: 2px;
+.product-name {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  min-height: 2.6em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
-.btn-save-customer {
-  background: #16a34a; color: #fff;
-  border: none; border-radius: 7px;
-  padding: 7px 12px; font-size: 12px; font-weight: 600;
-  cursor: pointer; display: flex; align-items: center; gap: 6px;
-  transition: background .15s; align-self: flex-start;
-}
-.btn-save-customer:hover { background: #15803d; }
-
-/* ── Invoice items ──────────────────────────────────────── */
-.invoice-items { border: 1px solid #e2e8f0; }
-
-.items-table :deep(.p-datatable-thead > tr > th) { padding: 6px 10px !important; }
-.items-table :deep(.p-datatable-tbody > tr > td) { padding: 5px 10px !important; }
-
-.qty-control {
-  display: flex; align-items: center; gap: 4px;
-}
-.qty-btn {
-  background: #f1f5f9;
-  color: #374151;
-  border: 1px solid #e2e8f0;
-}
-
-.qty-btn:hover { background: #6366f1; border-color: #6366f1; }
-.qty-input {
-  width: 44px !important;
-}
-
-.qty-input :deep(input) {
-  background: #f8fafc !important;
-  border: 1px solid #e2e8f0 !important;
-  color: #1e293b !important;
-}
-.qty-control {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.qty-btn {
-  width: 22px;
-  height: 22px;
-  min-width: 22px;
-  background: #f1f5f9;
-  color: #374151;
-  border: 1px solid #e2e8f0;
-  border-radius: 5px;
-  font-size: 14px;
+.product-price {
+  margin: 0;
+  font-size: 1.25rem;
   font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
+  color: var(--ink);
+}
+.product-price small { font-size: 0.75rem; font-weight: 500; color: var(--muted); margin-left: 2px; }
+ 
+.product-actions { display: flex; gap: 8px; margin-top: auto; }
+.btn-add {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background .1s, border-color .1s, color .1s;
-  flex-shrink: 0;
-}
-.qty-btn:hover       { background: #e0e7ff; border-color: #6366f1; color: #4f46e5; }
-.qty-btn-plus        { background: #eff6ff; border-color: #bfdbfe; color: #2563eb; }
-.qty-btn-plus:hover  { background: #0de114; border-color: #6366f1; color: #fff; }
-
-.qty-input { width: 36px !important; }
-.qty-input :deep(input) {
-  width: 36px !important;
-  min-width: 36px !important;
-  text-align: center !important;
-  background: #f8fafc !important;
-  border: 1px solid #e2e8f0 !important;
-  border-radius: 5px !important;
-  color: #1e293b !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  padding: 2px 4px !important;
-  height: 24px !important;
-}
-
-.btn-remove {
-  background: transparent; border: none;
-  color: #4b5563; cursor: pointer; font-size: 11px;
-  border-radius: 5px; padding: 3px 5px;
-  transition: color .1s;
-}
-.btn-remove:hover { color: #ef4444; }
-
-/* ── Price cells ────────────────────────────────────────── */
-.price-cell {
-  color: #64748b;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.total-cell {
-  color: #1e293b;
-  font-weight: 700;
-  font-size: 12px;
-}
-
-
-/* ── Remove btn ─────────────────────────────────────────── */
-.btn-remove {
-  background: transparent;
-  border: none;
-  color: #cbd5e1;
-  cursor: pointer;
-  font-size: 10px;
-  border-radius: 4px;
-  padding: 3px 4px;
-  transition: color .1s, background .1s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.btn-remove:hover { color: #ef4444; background: #fef2f2; }
-
-/* ── New customer box ───────────────────────────────────── */
-.new-customer-box {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: 10px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.new-customer-badge {
-  font-size: 10px;
-  font-weight: 700;
-  color: #d97706;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.new-customer-fields {
-  display: flex;
-  flex-direction: column;
   gap: 6px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
 }
-
-/* ── Totaux ─────────────────────────────────────────────── */
-
+.btn-add:hover { background: var(--ink-soft); }
+.btn-gift {
+  width: 40px;
+  border: 1px solid var(--amber);
+  border-radius: 8px;
+  background: var(--amber-bg);
+  color: var(--amber);
+  cursor: pointer;
+}
+.btn-gift:hover { background: var(--amber); color: #fff; }
+ 
+/* ───────── Client ───────── */
+.client-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.field-group { display: flex; flex-direction: column; gap: 4px; }
+.field-label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.field-input { width: 100%; border-radius: 10px !important; }
+.field-readonly { background: var(--bg) !important; color: var(--muted); }
+.client-inputs { display: flex; gap: 8px; }
+.client-inputs > * { flex: 1; min-width: 0; }
+.input-icon { position: relative; }
+.input-icon > i {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); z-index: 1;
+}
+.input-icon :deep(input) { padding-left: 36px; }
+ 
+.new-customer-box {
+  padding: 12px;
+  background: var(--amber-bg);
+  border: 1px dashed var(--amber);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.new-customer-badge { font-weight: 600; color: var(--amber); display: flex; gap: 8px; align-items: center; }
+.new-customer-fields { display: grid; grid-template-columns: 1fr 1fr 110px; gap: 8px; }
+.btn-save-customer {
+  align-self: flex-end;
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 14px;
+  border: 0; border-radius: 8px;
+  background: var(--success); color: #fff; font-weight: 600; cursor: pointer;
+}
+ 
+/* ───────── Articles ───────── */
+.invoice-items {
+  flex: 1;
+  min-height: 160px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 10px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.items-empty {
+  margin: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  color: var(--muted); font-size: 0.9rem; text-align: center;
+}
+.items-empty i { font-size: 1.6rem; }
+ 
+.item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto 28px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.item-main { display: flex; flex-direction: column; min-width: 0; }
+.item-name { font-weight: 600; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-unit { font-size: 0.78rem; color: var(--muted); }
+.item-total { font-weight: 700; min-width: 64px; text-align: right; }
+ 
+.qty-control {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.qty-btn {
+  width: 28px; height: 30px;
+  border: 0; background: var(--bg); color: var(--ink);
+  font-size: 1rem; cursor: pointer;
+}
+.qty-btn-plus { background: var(--ink); color: #fff; }
+.qty-input { width: 44px; }
+.qty-input :deep(input) { width: 44px; text-align: center; border: 0; border-radius: 0; padding: 4px; box-shadow: none; }
+ 
+.btn-remove {
+  width: 28px; height: 28px;
+  border: 0; border-radius: 50%;
+  background: transparent; color: var(--danger); cursor: pointer;
+}
+.btn-remove:hover { background: #f8e3df; }
+ 
+/* ───────── Totaux ───────── */
 .totals-section {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  padding: 14px 18px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
-
-.totals-grid { display: flex; flex-direction: column; gap: 5px; }
-.total-row {
-  display: grid; grid-template-columns: 1fr auto auto;
-  gap: 8px; align-items: center;
-}
-.total-label { color: #94a3b8; }
-.total-value { color: #1e293b; }
-.total-exchange { color: #cbd5e1; }
-.total-value.danger { color: #f87171; }
-.total-value.success { color: #34d399; }
-.total-value.primary { color: #a5b4fc; }
-.total-value.bold { font-size: 15px; }
-.total-divider { border-top: 1px dashed #e2e8f0; }
-.final-row .total-label { color: #1e293b; }
-.reste-row .total-label { color: #1e293b; }
-
-.payment-row {
-  display: flex; align-items: center; gap: 10px;
-  padding-top: 8px; border-top: 1px solid #2a2d3e;
-}
-
-.payment-row { border-top: 1px solid #e2e8f0; }
-.payment-input :deep(input) {
-  background: #ffffff !important;
-  color: #4f46e5 !important;
-}
-
-/* ── Invoice actions ────────────────────────────────────── */
+.totals-grid { display: flex; flex-direction: column; gap: 6px; }
+.total-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; }
+.total-label { color: var(--muted); font-size: 0.9rem; }
+.total-value { font-weight: 600; }
+.total-exchange { font-size: 0.78rem; color: var(--muted); min-width: 70px; text-align: right; }
+.total-value.danger { color: var(--danger); }
+.total-value.success { color: var(--success); }
+.total-value.primary { color: var(--ink); }
+.total-value.bold { font-weight: 800; }
+.total-divider { height: 1px; background: var(--line); margin: 4px 0; }
+.final-row .total-value { font-size: 1.1rem; }
+.reste-row { padding: 8px 10px; background: var(--surface); border-radius: 8px; border: 1px solid var(--line); }
+.reste-row .total-value { font-size: 1.15rem; }
+ 
+.payment-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.payment-input { flex: 1; max-width: 220px; }
+.payment-input :deep(input) { width: 100%; font-weight: 700; font-size: 1.1rem; border-radius: 10px; }
+ 
+/* ───────── Actions ───────── */
 .invoice-actions {
-  display: flex; gap: 6px; flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  padding: 14px 18px 18px;
 }
 .action-btn {
-  flex: 1; min-width: 80px;
-  display: flex; align-items: center; justify-content: center; gap: 5px;
-  padding: 9px 10px; border-radius: 9px;
-  font-size: 12px; font-weight: 700;
-  border: none; cursor: pointer; transition: all .15s;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 11px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
 }
-.action-btn.cancel  { background: #2d1515; color: #f87171; border: 1px solid #3d1f1f; }
-.action-btn.cancel:hover  { background: #ef4444; color: #fff; }
-.action-btn.hold    { background: #2a2000; color: #f59e0b; border: 1px solid #3d3000; }
-.action-btn.hold:hover    { background: #d97706; color: #fff; }
-.action-btn.points  { background: #1e1a2e; color: #a78bfa; border: 1px solid #2d2550; }
-.action-btn.points:hover  { background: #7c3aed; color: #fff; }
-.action-btn.pay     { background: #166534; color: #4ade80; border: 1px solid #1a4d30; flex: 2; }
-.action-btn.pay:hover     { background: #16a34a; color: #fff; }
-
-/* ── Responsive ─────────────────────────────────────────── */
-@media (max-width: 768px) {
-  .pos-shell { flex-direction: column; padding: 8px; }
-  .invoice-panel { min-width: unset; }
+.action-btn.cancel { color: var(--danger); border-color: #ecc3bc; }
+.action-btn.hold { color: var(--ink); }
+.action-btn.points { color: var(--amber); border-color: var(--amber); background: var(--amber-bg); }
+.action-btn.pay {
+  grid-column: 1 / -1;
+  padding: 14px;
+  font-size: 1.05rem;
+  background: var(--success);
+  border-color: var(--success);
+  color: #fff;
+}
+.action-btn.pay:hover { filter: brightness(0.94); }
+ 
+/* ───────── En attente ───────── */
+.pending-wrapper { position: relative; }
+.pending-btn {
+  background: transparent !important;
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
+  color: #fff !important;
+}
+.pending-badge { position: absolute; top: -8px; right: -8px; }
+ 
+/* ───────── Responsive ───────── */
+@media (max-width: 960px) {
+  .pos-shell { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .product-cell { flex-basis: 50%; max-width: 50%; width: 50%; }
+}
+@media (max-width: 520px) {
+  .search-row { grid-template-columns: 1fr; }
+  .new-customer-fields { grid-template-columns: 1fr; }
+  .item-row { grid-template-columns: minmax(0, 1fr) auto 28px; }
+  .item-total { grid-column: 1 / 3; text-align: left; }
 }
 </style>
-

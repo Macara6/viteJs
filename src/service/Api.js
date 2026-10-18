@@ -468,6 +468,36 @@ export async function generateReportInvoicesPDFAPI(report_data) {
     }
 }
 
+// pour generer la facture client
+
+export async function clientInvoiceAPI(invoiceId) {
+    const URL_PDF_CLIENT_INVOICE = `${API_BASE}invoice/client_pdf/`;
+
+    try{
+        const response = await axios.get(URL_PDF_CLIENT_INVOICE, {
+            params: invoiceId,
+            headers:{
+                'Authorization':`Bearer ${localStorage.getItem('token')}`
+            },
+            responseType:"blob"
+        })
+        return response.data;
+    }catch(error){
+        const data = error.response?.data;
+        
+        if (data instanceof Blob) {
+            console.error(
+                "Réponse d'erreur Django :",
+                await data.text()
+            );
+        } else {
+            console.error("Erreur API :", data || error.message);
+        }
+        throw error;
+    }
+    
+}
+
 // fetch users online
 export async function fetchConnectionHistory(){
     const LIMIT = 200;
