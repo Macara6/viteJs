@@ -8,6 +8,7 @@ import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref, watch } from 'vue';
 const products = ref([]);
 const selectedProducts = ref([]);
+
 const filters = ref({
    global: { value: null, matchMode: 'contains' }
 });
@@ -112,12 +113,30 @@ const pendingCount = computed(() => pendingInvoices.value.length);
   }
 
 
-  function filterProducts() {
-    if (!barcodeSearch.value) {
-        return products.value;
-    }
-    return products.value.filter(p => p.barcode?.includes(barcodeSearch.value));
+const filteredProducts = computed(() => {
+  let result = products.value;
+
+  // Recherche générale par nom ou code-barres
+  const query = filters.value.global.value?.trim().toLowerCase();
+
+  if (query) {
+    result = result.filter(p =>
+      p.name?.toLowerCase().includes(query) ||
+      p.barcode?.toString().toLowerCase().includes(query)
+    );
   }
+
+  // Recherche spécifique par code-barres
+  const barcode = barcodeSearch.value?.trim();
+
+  if (barcode) {
+    result = result.filter(p =>
+      p.barcode?.toString().includes(barcode)
+    );
+  }
+
+  return result;
+});
 
 
 function exchangeRate(value){
@@ -950,7 +969,7 @@ async function generatePdfInvoice(invoice) {
       <!-- Produits en cartes, 2 par ligne -->
       <div class="products-wrapper">
         <DataView
-          :value="filterProducts()"
+          :value="filteredProducts"
           layout="grid"
           :rows="12"
           :paginator="true"
