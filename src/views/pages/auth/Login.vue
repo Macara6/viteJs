@@ -49,11 +49,12 @@ const handleLogin = async() => {
                 if(daysRemaining <= 5 && daysRemaining > 0){
                   showAlert(`⚠️ Votre abonnement expire dans ${daysRemaining} jour(s)`, "warning")
                 }
-                if(daysRemaining <= 0){
-                   showAlert(" Votre abonnement est expiré. Veuillez renouveler.", "danger")
-                   router.push('/Payment')
-                   return
-                }
+
+               // if(daysRemaining <= 0){
+                 //  showAlert(" Votre abonnement est expiré. Veuillez renouveler.", "danger")
+                   //router.push('/Payment')
+                  // return
+               // }
                 
               }
             }catch(error){
@@ -251,7 +252,7 @@ const handleLogin = async() => {
             <i class="pi pi-user-plus text-xs"></i>
             Créer un compte
           </RouterLink>
-
+<!-- LIENS 
           <RouterLink
             to="/Payment"
             class="login-link-btn"
@@ -259,7 +260,7 @@ const handleLogin = async() => {
             <i class="pi pi-refresh text-xs"></i>
             Réabonnement
           </RouterLink>
-
+--> 
         </div>
 
       </div>
