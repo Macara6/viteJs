@@ -417,7 +417,6 @@ async function loadProduct() {
     return productsInflight;
 }
 
-
 async function fetchUserProfl(){
       const userId = localStorage.getItem('id');
       try{
@@ -1208,82 +1207,167 @@ async function generatePdfInvoice(invoice) {
 
       
 </script>
+
 <template>
+
   <div class="pos-shell">
  
-    <!-- ══════════════════ SECTION PRODUITS ══════════════════ -->
-    <section class="pos-panel products-panel">
- 
-      <header class="panel-header">
-        <div class="panel-title">
-          <i class="pi pi-box"></i>
-          <span>Produits</span>
-        </div>
-        <Button
-          icon="pi pi-refresh"
-          text
-          rounded
-          class="refresh-btn"
-          v-tooltip.bottom="'Actualiser'"
-          @click="forceRefreshProducts"
-        />
-      </header>
- 
-      <div class="search-row">
-        <div class="search-field">
-          <i class="pi pi-search search-icon"></i>
-          <InputText
-            v-model="filters.global.value"
-            placeholder="Rechercher un produit..."
-            class="search-input"
-          />
-        </div>
-        <div class="search-field">
-          <i class="pi pi-barcode search-icon"></i>
-          <InputText
-            ref="barcodeInput"
-            v-model="barcodeSearch"
-            placeholder="Code-barres..."
-            class="search-input"
-          />
-        </div>
-      </div>
- 
-      <!-- Produits en cartes, 2 par ligne -->
-      <div class="products-wrapper">
-        <DataView
-          :value="filteredProducts"
-          layout="grid"
-          :rows="12"
-          :paginator="true"
-          dataKey="id"
-          class="products-view"
+<!-- Remplace uniquement ta <section> produits. Aucun nouvel import, la logique est inchangée. -->
+<!-- ══════════════════ SECTION PRODUITS ══════════════════ -->
+<section class="pos-panel products-panel">
+
+  <header class="panel-header">
+    <div class="panel-title">
+      <i class="pi pi-box"></i>
+      <span>Produits</span>
+    </div>
+    <Button
+      icon="pi pi-refresh"
+      text
+      rounded
+      size="small"
+      severity="secondary"
+      v-tooltip.bottom="'Actualiser'"
+      @click="forceRefreshProducts"
+    />
+  </header>
+
+  <!-- Recherche -->
+  <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <div class="relative">
+      <i class="pi pi-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-color"></i>
+      <InputText
+        v-model="filters.global.value"
+        placeholder="Rechercher un produit..."
+        class="pl-9"
+        fluid
+      />
+    </div>
+
+    <div class="relative">
+      <i class="pi pi-barcode pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-color"></i>
+      <InputText
+        ref="barcodeInput"
+        v-model="barcodeSearch"
+        placeholder="Code-barres..."
+        class="pl-9"
+        fluid
+      />
+    </div>
+  </div>
+   <!-- Remplace uniquement le bloc "Produits en cartes" (le <div class="products-wrapper"> complet) -->
+<div class="products-wrapper mt-3 min-w-0 w-full">
+  <DataView
+    :value="filteredProducts"
+    layout="grid"
+    :rows="12"
+    :paginator="true"
+    dataKey="id"
+    class="products-view"
+    :pt="{ content: { style: 'background: transparent; padding: 0;' } }"
+  >
+    <template #grid="slotProps">
+      <!--
+        4 colonnes EXACTEMENT égales, lignes de hauteur identique.
+        Le CSS est en style inline : aucune autre règle (PrimeFlex, CSS maison,
+        purge Tailwind) ne peut l'annuler.
+      -->
+      <div
+        style="
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-auto-rows: 17rem;
+          gap: 0.75rem;
+          width: 100%;
+        "
+      >
+        <article
+          v-for="data in slotProps.items"
+          :key="data.id"
+          class="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl
+                 border border-surface-200 bg-surface-0
+                 transition duration-200 hover:border-primary/50 hover:shadow-md
+                 dark:border-surface-700 dark:bg-surface-900"
         >
-          <template #grid="slotProps">
-            <!-- PrimeVue 3 : slotProps.data (1 produit) / PrimeVue 4 : slotProps.items (liste) -->
-            <template v-for="data in (slotProps.items ?? (slotProps.data ? [slotProps.data] : []))" :key="data.id">
-              <div class="product-cell">
-                <article class="product-card">
-                  <h3 class="product-name">{{ data.name }}</h3>
-                  <p class="product-price">
-                    {{ formatPrice(data.price) }}
-                    <small>{{ userProfile?.currency_preference || '' }}</small>
-                  </p>
-                  <div class="product-actions">
-                    <button class="btn-add" @click="addToInvoice(data)">
-                      <i class="pi pi-cart-plus"></i> Ajouter
-                    </button>
-                    <button class="btn-gift" v-tooltip.top="'Offrir'" @click="addGiftToInvoice(data)">
-                      <i class="pi pi-gift"></i>
-                    </button>
-                  </div>
-                </article>
-              </div>
-            </template>
-          </template>
-        </DataView>
+          <!-- Image : hauteur fixe -->
+        <div
+          class="relative h-28 w-full shrink-0 overflow-hidden
+                bg-surface-100 dark:bg-surface-800
+                flex items-center justify-center p-2"
+        >
+          <img
+            v-if="data.image"
+            :src="data.image"
+            :alt="data.name"
+            loading="lazy"
+            decoding="async"
+            class="w-full h-full object-contain
+                  transition duration-300
+                  group-hover:scale-105"
+          />
+
+          <div
+            v-else
+            class="flex size-full items-center justify-center text-muted-color"
+          >
+            <i class="pi pi-image text-2xl opacity-60"></i>
+          </div>
+        </div>
+
+          <!-- Informations -->
+          <div class="flex min-w-0 flex-1 flex-col p-2.5">
+
+            <!-- Nom : 2 lignes max, coupé avec « … » au-delà -->
+            <h3
+              class="m-0 h-10 min-w-0 shrink-0 overflow-hidden text-sm
+                     font-semibold leading-5 text-surface-900 line-clamp-2
+                     [overflow-wrap:anywhere] dark:text-surface-0"
+              :title="data.name"
+            >
+              {{ data.name }}
+            </h3>
+
+            <!-- Prix -->
+            <p class="mt-4 mb-0 shrink-0 truncate text-base font-bold text-primary">
+              {{ formatPrice(data.price) }}
+              <small class="text-xs font-medium text-muted-color">
+                {{ userProfile?.currency_preference || '' }}
+              </small>
+            </p>
+
+            <!-- Actions toujours en bas -->
+            <div class="mt-auto flex shrink-0 items-center gap-1.5">
+              <Button
+                label="Ajouter"
+                icon="pi pi-cart-plus"
+                size="small"
+                class="min-w-0 flex-1 !px-2"
+                @click="addToInvoice(data)"
+              />
+              <Button
+                icon="pi pi-gift"
+                size="small"
+                severity="secondary"
+                outlined
+                v-tooltip.top="'Offrir'"
+                aria-label="Offrir"
+                @click="addGiftToInvoice(data)"
+              />
+            </div>
+          </div>
+        </article>
       </div>
-    </section>
+    </template>
+
+    <template #empty>
+      <div class="flex flex-col items-center gap-2 py-10 text-center text-muted-color">
+        <i class="pi pi-search text-3xl opacity-60"></i>
+        <span class="text-sm">Aucun produit trouvé.</span>
+      </div>
+    </template>
+  </DataView>
+</div>
+</section>
  
     <!-- ══════════════════ SECTION FACTURE ══════════════════ -->
     <section class="pos-panel invoice-panel">

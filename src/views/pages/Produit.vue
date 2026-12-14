@@ -98,6 +98,131 @@ async function normalizeProfileResponse(res) {
   return Array.isArray(res) ? res[0] : res;
 }
 
+/// groupe de fiscale DGI
+const taxGroups = [
+    { label: 'A - Exonéré (0 %)', value: 'A' },
+    { label: 'B - TVA (16 %)', value: 'B' },
+    { label: 'C - TVA (5 %)', value: 'C' },
+    { label: 'F - TVA (16 %)', value: 'F' },
+    { label: 'G - TVA (5 %)', value: 'G' },
+    { label: 'O - TVA (1 %)', value: 'O' },
+    { label: 'P - TVA (1 %)', value: 'P' },
+    { label: 'Q - TVA (8 %)', value: 'Q' },
+    { label: 'R - TVA (8 %)', value: 'R' },
+];
+
+
+
+
+const handleTvaChange = () => {
+    if (!product.value.tva) {
+        product.value.tax_group = 'A'
+    } else if (product.value.tax_group === 'A') {
+        product.value.tax_group = 'B'
+    }
+}
+
+
+const unitTypes = [
+    { label: 'Unité / Quantité', value: 'COUNT' },
+    { label: 'Poids', value: 'WEIGHT' },
+    { label: 'Volume', value: 'VOLUME' },
+    { label: 'Mesure / Longueur', value: 'MEASURE' }
+]
+
+const stockUnitsByType = {
+    COUNT: [
+        { label: 'Pièce', value: 'piece' },
+        { label: 'Paquet', value: 'paquet' },
+        { label: 'Carton', value: 'carton' },
+        { label: 'Boîte',  value: 'boîte' },
+        { label: 'Sac', value: 'sac' },
+        { label: 'Lot', value: 'lot' }
+    ],
+
+    WEIGHT: [
+        { label: 'Kilogramme (kg)', value: 'kg' },
+        { label: 'Gramme (g)', value: 'g' },
+        { label: 'Tonne (t)', value: 't' }
+    ],
+
+    VOLUME: [
+        { label: 'Litre (L)', value: 'L' },
+        { label: 'Millilitre (ml)', value: 'ml' },
+        { label: 'Mètre cube (m³)', value: 'm3' }
+    ],
+
+    MEASURE: [
+        { label: 'Mètre (m)', value: 'm' },
+        { label: 'Centimètre (cm)', value: 'cm' },
+        { label: 'Mètre carré (m²)', value: 'm2' },
+        { label: 'Mètre cube (m³)', value: 'm3' }
+    ]
+}
+
+const availableStockUnits = computed(() => {
+    return stockUnitsByType[product.value.unit_type] || []
+})
+
+const handleUnitTypeChange = () => {
+    const units = stockUnitsByType[product.value.unit_type] || []
+
+    const exists = units.some(
+        unit => unit.value === product.value.stock_unit
+    )
+
+    if (!exists) {
+        product.value.stock_unit = units.length
+            ? units[0].value
+            : ''
+    }
+
+    if (product.value.unit_type === 'COUNT') {
+        product.value.sale_unit = product.value.stock_unit
+    } else {
+        product.value.sale_unit = product.value.stock_unit
+    }
+}
+watch(
+    () => product.value.stock_unit,
+    (newUnit) => {
+        if (product.value.unit_type === 'COUNT') {
+            product.value.sale_unit = newUnit
+        }
+    }
+)
+
+// selectionner l'image 
+
+const selectedImage = ref(null)
+const imagePreview = ref(null)
+
+const handleImageSelect = (event) => {
+    const file = event.target.files?.[0]
+
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+        toast.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Veuillez sélectionner une image valide.',
+            life: 3000
+        })
+        return
+    }
+
+    selectedImage.value = file
+    imagePreview.value = URL.createObjectURL(file)
+}
+
+const removeProductImage = () => {
+    selectedImage.value = null
+    imagePreview.value = null
+}
+
+
+
 async function loadUserProfile(userId) {
   const cached = loadCache('userProfile');
   if (cached) { userProfile.value = cached; return; }
@@ -567,59 +692,225 @@ function openNew() {
    }
 function hideDialog() { productDialog.value = false; submitted.value = false; }
 
+
 async function saveProduct() {
-  submitted.value = true;
-  const { name, price, purchase_price, stock, category: catId, id, barcode } = product.value;
-  if (!name || !price || !purchase_price || !stock || !catId) {
-    toast.add({ severity: 'warn', summary: 'Warning', detail: 'Please fill all required fields', life: 3000 });
-    return;
-  }
-  if (barcode) {
-    const barcodeExists = products.value.some(p => p.barcode === barcode && p.id !== id);
-    if (barcodeExists) {
-      toast.add({ severity: 'error', summary: 'Erreur', detail: 'Ce code-barres est déjà utilisé.', life: 3000 });
-      return;
-    }
-  }
-  if(name){
-    const nameExists = products.value.some(p => p.name === name && p.id !== id);
-    if(nameExists){
-      toast.add({ severity: 'error', summary: 'Erreur', detail: 'Ce nom est déjà utilisé.', life: 3000 });
-      return;
-    }
-   
-  }
+    submitted.value = true;
 
+    const currentProduct = product.value;
 
-  try {
-    const userCreated = localStorage.getItem('id');
-    const productData = { ...product.value, user_created: userCreated };
-    if (productData.expiration_date) {
-      const d = new Date(productData.expiration_date);
-      productData.expiration_date = d.toISOString().split('T')[0];
+    const {
+        id,
+        name,
+        price,
+        purchase_price,
+        stock,
+        category: catId,
+        barcode
+    } = currentProduct;
+
+    // 1. Validation des champs obligatoires
+    if (
+        !name?.trim() ||
+        price === null || price === undefined || price === '' ||
+        purchase_price === null || purchase_price === undefined || purchase_price === '' ||
+        stock === null || stock === undefined || stock === '' ||
+        !catId ||
+        !currentProduct.unit_type ||
+        !currentProduct.stock_unit
+    ) {
+        toast.add({
+            severity: 'warn',
+            summary: 'Attention',
+            detail: 'Veuillez remplir tous les champs obligatoires.',
+            life: 3000
+        });
+        return;
     }
 
-    if (id) {
-      const updateProduct = await updateProductAPI(id, productData);
-      const index = products.value.findIndex(p => p.id === id);
-      if (index !== -1) {
-        const category_name = categorys.value.find(c => c.id === updateProduct.category)?.name || 'Unknown';
-        products.value[index] = { ...updateProduct, category_name };
-      }
-      toast.add({ severity: 'success', summary: 'Successful', detail: 'Product Updated', life: 3000 });
-    } else {
-      const createdProduct = await createProductAPI(productData);
-      const category_name = categorys.value.find(c => c.id === createdProduct.category)?.name || 'Unknow';
-      products.value.unshift({ ...createdProduct, category_name});
-      toast.add({ severity: 'success', summary: 'Successful', detail: 'Product Created', life: 3000 });
+    // Vérifier les valeurs numériques
+    if (
+        !Number.isFinite(Number(price)) ||
+        !Number.isFinite(Number(purchase_price)) ||
+        !Number.isFinite(Number(stock)) ||
+        Number(price) < 0 ||
+        Number(purchase_price) < 0 ||
+        Number(stock) < 0
+    ) {
+        toast.add({
+            severity: 'warn',
+            summary: 'Attention',
+            detail: 'Les prix et le stock doivent être des valeurs numériques positives.',
+            life: 3000
+        });
+        return;
     }
-  
-    saveCache('products', products.value);
-    hideDialog();
-  } catch (error) {
-    console.error('Error saving product', error);
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to save product', life: 3000 });
-  }
+
+    // 2. Vérification du code-barres
+    if (barcode?.trim()) {
+        const barcodeExists = products.value.some(
+            p => p.barcode === barcode.trim() && p.id !== id
+        );
+
+        if (barcodeExists) {
+            toast.add({
+                severity: 'error',
+                summary: 'Erreur',
+                detail: 'Ce code-barres est déjà utilisé.',
+                life: 3000
+            });
+            return;
+        }
+    }
+
+    // 3. Vérification du nom
+    const normalizedName = name.trim().toLowerCase();
+
+    const nameExists = products.value.some(
+        p => p.name?.trim().toLowerCase() === normalizedName && p.id !== id
+    );
+
+    if (nameExists) {
+        toast.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Ce nom est déjà utilisé.',
+            life: 3000
+        });
+        return;
+    }
+
+    try {
+        const userCreated = localStorage.getItem('id');
+
+        // 4. Préparation des données
+        const productData = {
+            ...currentProduct,
+            name: name.trim(),
+            barcode: barcode?.trim() || null,
+            price: Number(price),
+            purchase_price: Number(purchase_price),
+            stock: Number(stock),
+            price_unit_quantity: Number(currentProduct.price_unit_quantity || 1),
+            user_created: userCreated
+        };
+
+        // 5. Cohérence des unités
+        if (productData.unit_type === 'COUNT') {
+            productData.sale_unit = productData.stock_unit;
+        }
+
+        // 6. Cohérence TVA / groupe DGI
+        productData.tva = Boolean(productData.tva);
+
+        if (!productData.tva) {
+            productData.tax_group = 'A';
+        } else if (!productData.tax_group || productData.tax_group === 'A') {
+            productData.tax_group = 'B';
+        }
+
+        // 7. Normalisation de la date
+        if (productData.expiration_date) {
+            const date = new Date(productData.expiration_date);
+
+            if (!Number.isNaN(date.getTime())) {
+                productData.expiration_date = date.toISOString().split('T')[0];
+            }
+        } else {
+            productData.expiration_date = null;
+        }
+
+        // 8. Préparation FormData pour Django
+        const formData = new FormData();
+
+        Object.entries(productData).forEach(([key, value]) => {
+            // L'image sera ajoutée séparément
+            if (key === 'image') return;
+
+            if (value === null || value === undefined) {
+                return;
+            }
+
+            if (typeof value === 'object') {
+                formData.append(key, JSON.stringify(value));
+            } else {
+                formData.append(key, String(value));
+            }
+        });
+
+        // Nouvelle image sélectionnée
+        if (selectedImage.value) {
+            formData.append('image', selectedImage.value);
+        }
+
+        // 9. Création ou modification
+        let savedProduct;
+
+        if (id) {
+            savedProduct = await updateProductAPI(id, formData);
+
+            const index = products.value.findIndex(p => p.id === id);
+
+            if (index !== -1) {
+                const category_name =
+                    categorys.value.find(c => c.id === savedProduct.category)?.name
+                    || 'Unknown';
+
+                products.value[index] = {
+                    ...savedProduct,
+                    category_name
+                };
+            } else {
+                products.value.unshift(savedProduct);
+            }
+
+            toast.add({
+                severity: 'success',
+                summary: 'Succès',
+                detail: 'Produit modifié avec succès.',
+                life: 3000
+            });
+
+        } else {
+            savedProduct = await createProductAPI(formData);
+
+            const category_name =
+                categorys.value.find(c => c.id === savedProduct.category)?.name
+                || 'Unknown';
+
+            products.value.unshift({
+                ...savedProduct,
+                category_name
+            });
+
+            toast.add({
+                severity: 'success',
+                summary: 'Succès',
+                detail: 'Produit créé avec succès.',
+                life: 3000
+            });
+        }
+
+        // 10. Mise à jour du cache
+        saveCache('products', products.value);
+
+        // 11. Réinitialisation de l'image
+        selectedImage.value = null;
+        imagePreview.value = null;
+
+        hideDialog();
+
+    } catch (error) {
+        console.error('Erreur sauvegarde produit :', error.response?.data || error);
+
+        toast.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: error.response?.data
+                ? JSON.stringify(error.response.data)
+                : 'Impossible d’enregistrer le produit.',
+            life: 4000
+        });
+    }
 }
 
 
@@ -1164,7 +1455,7 @@ function formatFullAmount(value) {
         </span>
       </template>
     </Column>
-
+    
     <Column field="created_at" header="Date Ajout" sortable style="min-width: 10rem">
       <template #body="slotProps">{{ formatDate(slotProps.data.created_at) }}</template>
     </Column>
@@ -1220,62 +1511,300 @@ function formatFullAmount(value) {
 
   </DataTable>
 </div>
-    <!-- Dialogs -->
-    <Dialog v-model:visible="productDialog" :style="{ width: '90%', maxWidth: '450px' }" header="Product Details" :modal="true">
-      <div class="flex flex-col gap-4">
-
-        <div>
-          <label class="block font-bold mb-2">Code barre</label>
-          <InputText v-model.trim="product.barcode" fluid />
+        <!-- Dialogs -->
           
-        </div>
+      <!-- Remplace uniquement ton <Dialog>. Aucun nouvel import, la logique est inchangée. -->
+    <Dialog
+      v-model:visible="productDialog"
+      header="Informations du produit"
+      modal
+      :style="{ width: '95vw', maxWidth: '40rem' }"
+      :breakpoints="{ '575px': '96vw' }"
+      :draggable="false"
+    >
+      <div class="flex flex-col gap-6">
 
-        <div>
-          <label class="block font-bold mb-2">Name</label>
-          <InputText v-model.trim="product.name" :invalid="submitted && !product.name" fluid autofocus />
-          <small v-if="submitted && !product.name" class="text-red-500 text-sm">Name is required.</small>
-        </div>
+        <!-- ═════════ INFORMATIONS GÉNÉRALES ═════════ -->
+        <section class="flex flex-col gap-4">
+          <h3 class="m-0 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-color">
+            <i class="pi pi-box text-primary"></i>
+            Informations générales
+          </h3>
 
+          <div class="flex flex-col gap-4 sm:flex-row">
+            <!-- Image -->
+            <div class="flex shrink-0 flex-col items-center gap-2 sm:w-32">
+              <label
+                class="group relative flex size-28 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-surface-300 bg-surface-50 transition hover:border-primary hover:bg-primary/5 dark:border-surface-600 dark:bg-surface-800"
+              >
+                <img
+                  v-if="imagePreview || product.image"
+                  :src="imagePreview || product.image"
+                  alt="Image du produit"
+                  class="size-full object-cover"
+                />
+                <span v-else class="flex flex-col items-center gap-1 text-muted-color group-hover:text-primary">
+                  <i class="pi pi-image text-2xl"></i>
+                  <span class="text-xs">Ajouter</span>
+                </span>
 
+                <!-- Survol : changer l'image -->
+                <span
+                  v-if="imagePreview || product.image"
+                  class="absolute inset-x-0 bottom-0 bg-black/55 py-1 text-center text-xs text-white opacity-0 transition group-hover:opacity-100"
+                >
+                  Changer
+                </span>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block font-bold mb-2">Prix Vente {{ userProfile ? userProfile.currency_preference : 'N/D' }}</label>
-            <InputNumber v-model="product.price"  mode="decimal" :maxFractionDigits="2" locale="en-US"  :useGrouping="false"  fluid />
+                <input type="file" accept="image/*" class="hidden" @change="handleImageSelect" />
+              </label>
+
+              <Button
+                v-if="imagePreview"
+                label="Retirer"
+                icon="pi pi-trash"
+                severity="danger"
+                text
+                size="small"
+                @click="removeProductImage"
+              />
+            </div>
+
+            <!-- Nom + code-barres -->
+            <div class="flex min-w-0 flex-1 flex-col gap-4">
+              <div class="flex flex-col gap-2">
+                <label class="text-sm font-medium">Nom du produit <span class="text-red-500">*</span></label>
+                <InputText
+                  v-model.trim="product.name"
+                  :invalid="submitted && !product.name"
+                  fluid
+                  autofocus
+                  placeholder="Nom du produit"
+                />
+                <small v-if="submitted && !product.name" class="text-red-500">
+                  Le nom est obligatoire.
+                </small>
+              </div>
+
+              <div class="flex flex-col gap-2">
+                <label class="text-sm font-medium">Code-barres</label>
+                <InputText
+                  v-model.trim="product.barcode"
+                  fluid
+                  placeholder="Facultatif"
+                />
+              </div>
+            </div>
           </div>
-          
-          <div>
-            <label class="block font-bold mb-2">Prix Achat {{ userProfile ? userProfile.currency_preference : 'N/D' }}</label>
-            <InputNumber v-model="product.purchase_price" mode="decimal" :maxFractionDigits="2" locale="en-US"  :useGrouping="false"  fluid />
-          </div>
+        </section>
 
-          <div>
-            <label class="block font-bold mb-2">TVA (16%)</label>
-            <Checkbox v-model="product.tva" binary /> Avec TVA
-          </div>
+        <Divider class="!my-0" />
 
-          <div>
-            <label class="block font-bold mb-2">Stock</label>
-            <InputNumber v-model="product.stock" integeronly fluid />
-          </div>
+        <!-- ═════════ PRIX ET FISCALITÉ ═════════ -->
+        <section class="flex flex-col gap-4">
+          <h3 class="m-0 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-color">
+            <i class="pi pi-wallet text-primary"></i>
+            Prix et fiscalité DGI
+          </h3>
 
-          <div>
-          <label class="block font-bold mb-2">Date d'expiration (optionnel)</label>
-          <Calendar v-model="product.expiration_date" date-format="yy-mm-dd" :on-change="onExpirationChange" show-icon placeholder="Select a date" fluid />
-        </div>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-2">
+              <label class="text-sm font-medium">
+                Prix de vente
+                <span class="text-muted-color">({{ userProfile?.currency_preference || 'N/D' }})</span>
+              </label>
+              <InputNumber
+                v-model="product.price"
+                mode="decimal"
+                :maxFractionDigits="2"
+                locale="en-US"
+                :useGrouping="false"
+                fluid
+              />
+            </div>
 
-          <div>
-            <label class="block font-bold mb-2">Category</label>
-            <Select v-model="product.category" :options="categorys" optionLabel="name" optionValue="id" placeholder="Select a Category" fluid />
+            <div class="flex flex-col gap-2">
+              <label class="text-sm font-medium">
+                Prix d'achat
+                <span class="text-muted-color">({{ userProfile?.currency_preference || 'N/D' }})</span>
+              </label>
+              <InputNumber
+                v-model="product.purchase_price"
+                mode="decimal"
+                :maxFractionDigits="2"
+                locale="en-US"
+                :useGrouping="false"
+                fluid
+              />
+            </div>
+
+            <!-- TVA -->
+            <div
+              class="flex items-center justify-between gap-4 rounded-lg border border-surface-200 bg-surface-50 px-4 py-3 dark:border-surface-700 dark:bg-surface-800 sm:col-span-2"
+            >
+              <div class="min-w-0">
+                <p class="m-0 text-sm font-semibold">TVA applicable</p>
+                <p class="m-0 mt-0.5 text-xs text-muted-color">
+                  Activer si le produit est soumis à la TVA
+                </p>
+              </div>
+              <InputSwitch v-model="product.tva" @change="handleTvaChange" />
+            </div>
+
+            <!-- Groupe de taxation -->
+            <div v-if="product.tva" class="flex flex-col gap-2 sm:col-span-2">
+              <label for="tax_group" class="text-sm font-medium">Groupe de taxation DGI</label>
+              <Select
+                inputId="tax_group"
+                v-model="product.tax_group"
+                :options="taxGroups.filter(group => group.value !== 'A')"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Choisir un groupe"
+                fluid
+              />
+            </div>
           </div>
-        </div>
+        </section>
+
+        <Divider class="!my-0" />
+
+        <!-- ═════════ STOCK ET CATÉGORIE ═════════ -->
+        <section class="flex flex-col gap-4">
+          <h3 class="m-0 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-color">
+            <i class="pi pi-database text-primary"></i>
+            Stock et catégorie
+          </h3>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-2">
+              <label class="text-sm font-medium">Stock</label>
+              <InputNumber
+                v-model="product.stock"
+                :minFractionDigits="0"
+                :maxFractionDigits="3"
+                :useGrouping="false"
+                fluid
+              />
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <label class="text-sm font-medium">Catégorie</label>
+              <Select
+                v-model="product.category"
+                :options="categorys"
+                optionLabel="name"
+                optionValue="id"
+                placeholder="Choisir une catégorie"
+                fluid
+              />
+            </div>
+
+            <div class="flex flex-col gap-2 sm:col-span-2">
+              <label class="text-sm font-medium">
+                Date d'expiration <span class="text-muted-color">(facultatif)</span>
+              </label>
+              <Calendar
+                v-model="product.expiration_date"
+                date-format="yy-mm-dd"
+                show-icon
+                placeholder="Sélectionner une date"
+                fluid
+              />
+            </div>
+          </div>
+        </section>
+
+        <Divider class="!my-0" />
+
+        <!-- ═════════ UNITÉS ═════════ -->
+        <section class="flex flex-col gap-4">
+          <h3 class="m-0 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-color">
+            <i class="pi pi-sliders-h text-primary"></i>
+            Unités de mesure
+          </h3>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-2">
+              <label class="text-sm font-medium">Type d'unité</label>
+              <Select
+                v-model="product.unit_type"
+                :options="unitTypes"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Type d'unité"
+                fluid
+                @change="handleUnitTypeChange"
+              />
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <label class="text-sm font-medium">Unité de stockage</label>
+              <Select
+                v-model="product.stock_unit"
+                :options="availableStockUnits"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Choisir une unité"
+                fluid
+              />
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <label class="text-sm font-medium">Unité de vente</label>
+
+              <!-- COUNT : même unité que le stockage -->
+              <InputText
+                v-if="product.unit_type === 'COUNT'"
+                :modelValue="product.stock_unit"
+                disabled
+                fluid
+              />
+
+              <!-- Autres types : choix libre -->
+              <Select
+                v-else
+                v-model="product.sale_unit"
+                :options="availableStockUnits"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Choisir une unité"
+                fluid
+              />
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <label class="text-sm font-medium">Quantité par prix</label>
+              <InputNumber
+                v-model="product.price_unit_quantity"
+                :min="0.001"
+                :maxFractionDigits="3"
+                :useGrouping="false"
+                fluid
+              />
+            </div>
+          </div>
+        </section>
+
       </div>
+
       <template #footer>
-        <Button label="Cancel" icon="pi pi-times" text @click="hideDialog" />
-        <Button label="Save" icon="pi pi-check" @click="saveProduct" />
+        <div class="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            label="Annuler"
+            icon="pi pi-times"
+            severity="secondary"
+            outlined
+            @click="hideDialog"
+          />
+          <Button
+            label="Enregistrer"
+            icon="pi pi-check"
+            @click="saveProduct"
+          />
+        </div>
       </template>
     </Dialog>
-
     <!-- Delete Dialogs -->
     <Dialog v-model:visible="deleteProductDialog" :style="{ width: '90%', maxWidth: '450px' }" header="Confirm" :modal="true">
       <div class="flex items-center gap-4">

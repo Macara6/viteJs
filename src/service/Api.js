@@ -392,6 +392,7 @@ export async function updateProductAPI(productId, productData){
         throw error;
     }
 }
+
 // function pour ajouter le stock du produit
 export async function addStockAPI(produitId, quantity, motif){
     const ADD_STOCK_URL = `${API_BASE}products/addStock/${produitId}/`;
@@ -459,8 +460,8 @@ export function fetchInvoicesAllUsers(options = {}) {
     return fetchAllPages(`${API_BASE}invoicesView/?limit=200`, options);
 }
 
-// pour generer le rapport du stock en  pdf
 
+// pour generer le rapport du stock en  pdf
 export async function generateReportInvoicesPDFAPI(report_data) {
     const URL_REPORT_PDF = `${API_BASE}invoicesReport/`;
 
