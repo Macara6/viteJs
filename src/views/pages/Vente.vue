@@ -11,7 +11,7 @@ import {
 
 import { clearCache, loadCache, saveCache } from '@/utils/cache';
 import { useToast } from 'primevue/usetoast';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 
 const fiscalConfigActive = ref(false);
 const fiscalChecking = ref(false);
@@ -40,7 +40,9 @@ function selectPaymentMethod(method){
     }
 }
 
-const products = ref([]);
+const products = shallowRef([]);
+const loadingProducts = ref(false)
+const refreshingProducts = ref(false) 
 const selectedProducts = ref([]);
 
 const filters = ref({
@@ -359,25 +361,62 @@ function onInput(event) {
     change.value = paid - totalAmount.value + pointsDiscount.value;  
 }
 
+let productsInflight = null;
+let productsController = null;
+
 
 async function loadProduct() {
+    if (productsInflight) return productsInflight;
+
+    productsInflight = (async () => {
         const userId = localStorage.getItem('id');
-        const cachedProducts = loadCache('products');
-        if(cachedProducts && cachedProducts.length){
-          products.value = cachedProducts;
-         
-          return;
+        const cached = loadCache('products');
+        const hasCache = Array.isArray(cached) && cached.length > 0;
+
+        // 1) Affichage instantané depuis le cache
+        if (hasCache) {
+            products.value = cached;
+            refreshingProducts.value = true;
+        } else {
+            loadingProducts.value = true;
         }
 
-         try {
-            const fetchProduct = await fetchProduits(userId);
-            products.value = fetchProduct;
-            saveCache('products', fetchProduct); 
-               
+        // 2) Rafraîchissement réseau (prix, stock, nouveaux produits)
+        productsController?.abort();
+        productsController = new AbortController();
+
+        try {
+            const data = await fetchProduits(userId, {
+                signal: productsController.signal,
+                // Sans cache : on affiche la 1re page tout de suite
+                onFirstPage: (items) => {
+                    if (!hasCache) {
+                        products.value = items;
+                        loadingProducts.value = false;
+                    }
+                },
+            });
+
+            products.value = data;
+
+            try {
+                saveCache('products', data);
+            } catch (e) {
+                console.warn('Cache produits non enregistré', e); // localStorage plein
+            }
         } catch (error) {
+            if (error?.code === 'ERR_CANCELED') return;
             console.error('There was a problem with the fetch operation:', error);
+        } finally {
+            loadingProducts.value = false;
+            refreshingProducts.value = false;
+            productsInflight = null;
         }
+    })();
+
+    return productsInflight;
 }
+
 
 async function fetchUserProfl(){
       const userId = localStorage.getItem('id');

@@ -1,7 +1,7 @@
 
 import axios from "axios";
 import { API_BASE } from "./api_base";
-
+import { buildPageUrls, dedupe } from "./buildPage";
 
 
 export async function login(usernam, password, rememberMe) {
@@ -311,28 +311,70 @@ export async function  createDepotProduit(productData) {
 }
 
 // api pour les produits 
-export async function fetchProduits(userId) {
-    const LIMIT = 200;  // mettre 200 → 5× plus rapide
-    let offset = 0;
 
-    let allProducts = [];
-    let nextUrl = `${API_BASE}products/?user_created=${userId}&limit=${LIMIT}&offset=${offset}`;
 
-    while (nextUrl) {
-        const response = await axios.get(nextUrl, {
-            headers: {
-                Authorization: `Bearer ${localStorage.getItem('token')}`,
+export async function fetchAllPages(
+    firstUrl,
+    { concurrency = 6, onFirstPage, onProgress, signal } = {}
+) {
+    const headers = { Authorization: `Bearer ${localStorage.getItem('token')}` };
+    const get = (url) => axios.get(url, { headers, signal }).then((r) => r.data);
+
+    const first = await get(firstUrl);
+    const total = first.count ?? first.results.length;
+    const pages = [first.results];
+    let loaded = first.results.length;
+
+    onFirstPage?.(first.results, total);
+    onProgress?.(loaded, total);
+
+    if (!first.next) return dedupe(pages.flat());
+
+    const urls = buildPageUrls(first.next, first.results.length, total);
+
+    if (urls) {
+        const results = new Array(urls.length);
+        let cursor = 0;
+
+        const worker = async () => {
+            while (cursor < urls.length) {
+                const i = cursor++;
+                const data = await get(urls[i]);
+                results[i] = data.results;
+                loaded += data.results.length;
+                onProgress?.(loaded, total);
             }
-        });
+        };
 
-        const data = response.data;
-        allProducts.push(...data.results);
-
-        nextUrl = data.next;  // API renvoie directement l’URL page suivante
+        await Promise.all(
+            Array.from({ length: Math.min(concurrency, urls.length) }, worker)
+        );
+        pages.push(...results);
+    } else {
+        let next = first.next;
+        while (next) {
+            const data = await get(next);
+            pages.push(data.results);
+            loaded += data.results.length;
+            onProgress?.(loaded, total);
+            next = data.next;
+        }
     }
 
-    return allProducts;
+    return dedupe(pages.flat());
 }
+
+// ═══════════════════════════════════════════════════════════════
+//  2) SERVICE PRODUITS  (ta fonction fetchProduits)
+// ═══════════════════════════════════════════════════════════════
+const LIMIT = 200;
+
+export function fetchProduits(userId, options = {}) {
+    const url = `${API_BASE}products/?user_created=${userId}&limit=${LIMIT}`;
+    return fetchAllPages(url, options);
+}
+
+
 
 
 export async function updateProductAPI(productId, productData){
@@ -413,97 +455,8 @@ export async function deleteStockHistory(histoId){
 const PAGE_SIZE = 200;      // le backend peut le plafonner à 50 : on s'adapte à ce qui est reçu
 const CONCURRENCY = 6;  
 
-
-export async function fetchInvoicesAllUsers({ onFirstPage, onProgress, signal } = {}) {
-    const headers = { Authorization: `Bearer ${localStorage.getItem('token')}` };
-    const get = (url) => axios.get(url, { headers, signal }).then((r) => r.data);
-
-    try {
-        // 1) Première page : donne `count`, `next` et la vraie taille de page
-        const first = await get(`${API_BASE}invoicesView/?limit=${PAGE_SIZE}`);
-        const total = first.count ?? first.results.length;
-        const pages = [first.results];
-        let loaded = first.results.length;
-
-        onFirstPage?.(first.results, total);
-        onProgress?.(loaded, total);
-
-        if (!first.next) return dedupe(pages.flat());
-
-        // 2) On construit l'URL de toutes les autres pages à partir de `next`
-        const urls = buildPageUrls(first.next, first.results.length, total);
-
-        if (urls) {
-            // 3) Téléchargement parallèle limité (pool de workers)
-            const results = new Array(urls.length);
-            let cursor = 0;
-
-            const worker = async () => {
-                while (cursor < urls.length) {
-                    const i = cursor++;
-                    const data = await get(urls[i]);
-                    results[i] = data.results;
-                    loaded += data.results.length;
-                    onProgress?.(loaded, total);
-                }
-            };
-
-            await Promise.all(
-                Array.from({ length: Math.min(CONCURRENCY, urls.length) }, worker)
-            );
-            pages.push(...results);
-        } else {
-            // Pagination par curseur : pas d'accès direct, on suit `next` en séquence
-            let next = first.next;
-            while (next) {
-                const data = await get(next);
-                pages.push(data.results);
-                loaded += data.results.length;
-                onProgress?.(loaded, total);
-                next = data.next;
-            }
-        }
-
-        return dedupe(pages.flat());
-    } catch (error) {
-        if (axios.isCancel(error)) throw error;
-        console.error('Error fetching invoices', error);
-        throw error;
-    }
-}
-// afficher les utilisateur pour les notification 
-// Génère les URLs des pages 2..N (offset ou page). Retourne null si impossible (curseur).
-function buildPageUrls(nextUrl, pageSize, total) {
-    const totalPages = Math.ceil(total / pageSize);
-    const base = new URL(nextUrl, window.location.href);
-    const urls = [];
-
-    if (base.searchParams.has('offset')) {
-        for (let p = 1; p < totalPages; p++) {
-            const u = new URL(base);
-            u.searchParams.set('offset', String(p * pageSize));
-            urls.push(u.toString());
-        }
-        return urls;
-    }
-
-    if (base.searchParams.has('page')) {
-        for (let p = 2; p <= totalPages; p++) {
-            const u = new URL(base);
-            u.searchParams.set('page', String(p));
-            urls.push(u.toString());
-        }
-        return urls;
-    }
-
-    return null;
-}
-
-// Si une facture est créée pendant le chargement, les pages se décalent : on évite les doublons
-function dedupe(items) {
-    const map = new Map();
-    for (const inv of items) map.set(inv.id ?? JSON.stringify(inv), inv);
-    return [...map.values()];
+export function fetchInvoicesAllUsers(options = {}) {
+    return fetchAllPages(`${API_BASE}invoicesView/?limit=200`, options);
 }
 
 // pour generer le rapport du stock en  pdf

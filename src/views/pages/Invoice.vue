@@ -15,7 +15,7 @@ import { FilterMatchMode } from '@primevue/core/api';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { useToast } from 'primevue/usetoast';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 
 import { formatDateForAPI } from '@/utils/formatters';
 
@@ -24,7 +24,8 @@ const toast = useToast();
 const loading = ref(false);
 
 // --- États ---
-const invoicesCache = ref([]); // cache complet
+const invoicesCache = shallowRef([]); // cache complet
+const refreshing = ref(false) 
 const invoices = ref([]);      // factures affichées
 const selectedInvoices = ref([]);
 const invoiceDetails = ref([]);
@@ -280,7 +281,8 @@ async function loadInvoicesByUser(userId, forceRefresh = false) {
             });
         } finally {
             loading.value = false;
-            refreshing.value = false;
+            
+            refreshing.value = false; 
             inflight = null;
         }
     })();
@@ -777,6 +779,7 @@ onMounted(async () => {
               <h4 class="m-0 text-base sm:text-lg font-bold text-slate-800">
                 Table Factures
               </h4>
+              <i v-if="refreshing" class="pi pi-spin pi-spinner text-sm text-muted-color" v-tooltip.top="'Mise à jour…'"></i>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
