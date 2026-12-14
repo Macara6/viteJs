@@ -2,7 +2,7 @@
 
 <template>
     <div class="layout-footer">
-       By BilaTech RDC /2026
+       By BilaTech RDC /2026 r
         
     </div>
 </template>

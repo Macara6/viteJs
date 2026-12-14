@@ -222,36 +222,73 @@ function resetDateFilter() {
 }
 
 // --- Charger factures utilisateur ---
+
+let inflight = null;      // évite deux chargements en même temps
+let controller = null; 
+
 async function loadInvoicesByUser(userId, forceRefresh = false) {
-  loading.value = true;
-  try {
-    let data = [];
-    const cached = loadCache('Invoices');
+    if (inflight) return inflight;
 
-    if (!forceRefresh && cached && cached.length) {
-      invoicesCache.value = cached;
-      console.log('Factures chargées depuis le cache');
-      loading.value = false;
-      
-      return;
-    } else {
-      data = await fetchInvoicesAllUsers(userId);
-      saveCache('Invoices', data);
-      invoicesCache.value = data;
-      
-    }
+    inflight = (async () => {
+        const cached = loadCache('Invoices');
+        const hasCache = Array.isArray(cached) && cached.length > 0;
 
-    // Appliquer filtre utilisateur et date
-    invoices.value = filteredInvoices.value;
-    
+        // 1) Affichage INSTANTANÉ depuis le cache (si présent)
+        if (hasCache) {
+            invoicesCache.value = cached;
+            invoices.value = filteredInvoices.value;
+            loading.value = false;
+            refreshing.value = true;      // on rafraîchit en arrière-plan
+        } else {
+            loading.value = true;
+        }
 
-  } catch (err) {
-    console.error(err);
-    toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de charger les factures', life: 3000 });
-  } finally {
-    loading.value = false;
-  }
+        // 2) Chargement réseau (toujours, pour que les données restent à jour)
+        controller?.abort();
+        controller = new AbortController();
+
+        try {
+            const data = await fetchInvoicesAllUsers({
+                signal: controller.signal,
+                // Sans cache : on affiche la 1re page tout de suite, le reste arrive ensuite
+                onFirstPage: (items) => {
+                    if (!hasCache) {
+                        invoicesCache.value = items;
+                        invoices.value = filteredInvoices.value;
+                        loading.value = false;
+                    }
+                },
+            });
+
+            invoicesCache.value = data;
+            invoices.value = filteredInvoices.value;
+
+            try {
+                saveCache('Invoices', data);
+            } catch (e) {
+                // localStorage plein (limite ~5 Mo) : on ignore, l'app continue de fonctionner
+                console.warn('Cache factures non enregistré', e);
+            }
+        } catch (err) {
+            if (err?.code === 'ERR_CANCELED') return;
+            console.error(err);
+            toast.add({
+                severity: 'error',
+                summary: 'Erreur',
+                detail: 'Impossible de charger les factures',
+                life: 3000,
+            });
+        } finally {
+            loading.value = false;
+            refreshing.value = false;
+            inflight = null;
+        }
+    })();
+
+    return inflight;
 }
+
+
 
 // --- Voir détails facture ---
 async function ViewDetailInvoice(invoiceId) {

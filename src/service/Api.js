@@ -410,33 +410,101 @@ export async function deleteStockHistory(histoId){
 
 
 // afficher toutes les factures du parent et ses enfant 
-export async function fetchInvoicesAllUsers() {
-    const LIMIT = 200; 
+const PAGE_SIZE = 200;      // le backend peut le plafonner à 50 : on s'adapte à ce qui est reçu
+const CONCURRENCY = 6;  
 
-    let nextUrl = `${API_BASE}invoicesView/?limit=${LIMIT}`;
-    let allInvoices = [];
+
+export async function fetchInvoicesAllUsers({ onFirstPage, onProgress, signal } = {}) {
+    const headers = { Authorization: `Bearer ${localStorage.getItem('token')}` };
+    const get = (url) => axios.get(url, { headers, signal }).then((r) => r.data);
 
     try {
-        while (nextUrl) {
-            const response = await axios.get(nextUrl, {
-                headers: {
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`
-                }
-            });
+        // 1) Première page : donne `count`, `next` et la vraie taille de page
+        const first = await get(`${API_BASE}invoicesView/?limit=${PAGE_SIZE}`);
+        const total = first.count ?? first.results.length;
+        const pages = [first.results];
+        let loaded = first.results.length;
 
-            const data = response.data;
-            allInvoices.push(...data.results);
-            nextUrl = data.next;
+        onFirstPage?.(first.results, total);
+        onProgress?.(loaded, total);
+
+        if (!first.next) return dedupe(pages.flat());
+
+        // 2) On construit l'URL de toutes les autres pages à partir de `next`
+        const urls = buildPageUrls(first.next, first.results.length, total);
+
+        if (urls) {
+            // 3) Téléchargement parallèle limité (pool de workers)
+            const results = new Array(urls.length);
+            let cursor = 0;
+
+            const worker = async () => {
+                while (cursor < urls.length) {
+                    const i = cursor++;
+                    const data = await get(urls[i]);
+                    results[i] = data.results;
+                    loaded += data.results.length;
+                    onProgress?.(loaded, total);
+                }
+            };
+
+            await Promise.all(
+                Array.from({ length: Math.min(CONCURRENCY, urls.length) }, worker)
+            );
+            pages.push(...results);
+        } else {
+            // Pagination par curseur : pas d'accès direct, on suit `next` en séquence
+            let next = first.next;
+            while (next) {
+                const data = await get(next);
+                pages.push(data.results);
+                loaded += data.results.length;
+                onProgress?.(loaded, total);
+                next = data.next;
+            }
         }
-        
+
+        return dedupe(pages.flat());
     } catch (error) {
+        if (axios.isCancel(error)) throw error;
         console.error('Error fetching invoices', error);
         throw error;
     }
-   return allInvoices;
 }
 // afficher les utilisateur pour les notification 
+// Génère les URLs des pages 2..N (offset ou page). Retourne null si impossible (curseur).
+function buildPageUrls(nextUrl, pageSize, total) {
+    const totalPages = Math.ceil(total / pageSize);
+    const base = new URL(nextUrl, window.location.href);
+    const urls = [];
 
+    if (base.searchParams.has('offset')) {
+        for (let p = 1; p < totalPages; p++) {
+            const u = new URL(base);
+            u.searchParams.set('offset', String(p * pageSize));
+            urls.push(u.toString());
+        }
+        return urls;
+    }
+
+    if (base.searchParams.has('page')) {
+        for (let p = 2; p <= totalPages; p++) {
+            const u = new URL(base);
+            u.searchParams.set('page', String(p));
+            urls.push(u.toString());
+        }
+        return urls;
+    }
+
+    return null;
+}
+
+// Si une facture est créée pendant le chargement, les pages se décalent : on évite les doublons
+function dedupe(items) {
+    const map = new Map();
+    for (const inv of items) map.set(inv.id ?? JSON.stringify(inv), inv);
+    return [...map.values()];
+}
 
 // pour generer le rapport du stock en  pdf
 

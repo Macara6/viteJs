@@ -1063,12 +1063,10 @@ async function printInvoice(invoice) {
         // Totaux
         const totalInvoice = Number(invoice.total_amount ?? invoice.items.reduce((sum, item) => sum + (item.total ?? item.quantity * item.price), 0));
         
-        data.push('-'.repeat(lineLength) + '\n');
-        data.push(`Total         : ${totalInvoice.toFixed(2)} ${currency}\n`);
-        data.push(`Réduction     : ${(invoice.points_discount).toFixed(2)} ${currency}\n`);
-        data.push(`Montant percu : ${invoice.amount_paid.toFixed(2)} ${currency}\n`);
-        data.push(`TVA           : ${tvaInvoice.toFixed(2)} ${currency}\n`);
-        data.push(`Reste         : ${invoice.change.toFixed(2)} ${currency}\n`);
+        data.push(`Réduction     : ${Number(invoice.points_discount || 0).toFixed(2)} ${currency}\n`);
+        data.push(`Montant percu : ${Number(invoice.amount_paid || 0).toFixed(2)} ${currency}\n`);
+        data.push(`TVA           : ${Number(tvaInvoice || 0).toFixed(2)} ${currency}\n`);
+        data.push(`Reste         : ${Number(invoice.change || 0).toFixed(2)} ${currency}\n`);
         data.push('-'.repeat(lineLength) + '\n');
         // Informations fiscales DGI
         if (invoice.dgi_confirmed === true) {
