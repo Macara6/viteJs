@@ -1,7 +1,8 @@
 
 import axios from "axios";
+import { API_BASE } from "./api_base";
 
-const API_BASE = 'https://pos.bilatech.org/';
+
 
 export async function login(usernam, password, rememberMe) {
     const LOGIN_URL = `${API_BASE}login/`;
@@ -15,7 +16,7 @@ export async function login(usernam, password, rememberMe) {
         
         localStorage.setItem('token',token);
         localStorage.setItem('refresh_token',refresh);
-       
+       // console.log('token ', token)
         localStorage.setItem('id',id);
         localStorage.setItem('username',usernam);
         localStorage.setItem('email',email);

@@ -250,6 +250,16 @@ const router = createRouter({
                     meta:{ requiresAuth: true }
                 },
 
+                // route pour la fiscalisation 
+
+                {
+                    path: '/pages/fiscalisation/configuration',
+                    name: 'FiscalConfiguration',
+                    component: () => import('@/views/pages/fiscalisation/FiscalConfiguration.vue'),
+                    meta: { requiresAuth: true }
+                },
+               
+
 
                 
             ]

@@ -117,7 +117,7 @@ const model = computed(() => {
               {label :"Statistique", icon:'pi pi-chart-bar',to:'/pages/Statistic'},
               { label:"Mes paiements", icon:"pi pi-tags", to:"/pages/SubscriptionInvoice"},
               { label: 'Ma boutique', icon: 'pi pi-briefcase', to: '/pages/Boutique' },
-             
+              { label: "Fiscalisation", icon:'pi pi-hourglass', to:'/pages/fiscalisation/configuration'},
               { label: "Corbeille", icon: 'pi pi-trash', to:'/pages/Corbeille', badge:userDeletedCount},
             // { label: "dépôts", icon: 'pi pi-truck', to: '/pages/DepotProduct' },
               {

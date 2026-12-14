@@ -3,9 +3,43 @@
 <script setup>
       import { createCustomer, createInvoiceAPI, fetchCustomer, fetchProduits, fetchUserProfilById } from '@/service/Api';
 
+import {
+  getFiscalConfigurations,
+  getFiscalError,
+  normalizeInvoice
+} from '@/service/FiscalService';
+
 import { clearCache, loadCache, saveCache } from '@/utils/cache';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref, watch } from 'vue';
+
+const fiscalConfigActive = ref(false);
+const fiscalChecking = ref(false);
+const fiscalNormalizing = ref(false);
+const fiscalConfirmed = ref(false);
+const fiscalData = ref(null);
+
+const paymentMethod = ref('CASH')
+const paymentReference = ref('');
+
+const paymentMethods = [
+  { label: 'Espèces',      value: 'CASH',   icon: 'pi pi-money-bill' },
+  { label: 'Mobile Money', value: 'MOBILE_MONEY', icon: 'pi pi-mobile' },
+  
+]
+function selectPaymentMethod(method){
+   paymentMethod.value = method
+    console.log('Methode :', paymentMethod.value)
+
+    if (method === 'MOBILE_MONEY') {
+        amountPaid.value = finalTotal.value;
+        change.value = 0;
+    }else{
+      amountPaid.value = 0;
+      paymentReference.value = '';
+    }
+}
+
 const products = ref([]);
 const selectedProducts = ref([]);
 
@@ -612,21 +646,42 @@ async function createInvoice(){
           points_used : ptsUsed.value,
           points_discount : pointsDiscount.value,
           customer_points: selectedCustomer.value?.balance_point || null,
-          invoice_number:invoiceNumber
+          invoice_number:invoiceNumber,
+          payment_method: paymentMethod.value,
+          payment_reference: paymentReference.value,
         };
 
        console.log('invoices data:',invoiceData)
 
         try{ 
-            await createInvoiceAPI(invoiceData);
+           const response =  await createInvoiceAPI(invoiceData);
 
-
+           console.log("===== response ==== invoice")
+           console.log(response)
             saveCache('Invoices',invoiceData);
+
             toast.add({ severity: 'success', summary: 'Facture créée', detail: 'Paiement effectué et facture enregistrée.', life: 3000 });
 
-            lastInvoice =invoiceData;
+            const savedInvoice = response?.data ?? response;
 
+            lastInvoice = {
+                ...invoiceData,
+                ...savedInvoice,
+                id: savedInvoice.id,
+                items: invoiceData.items
+            };
+
+            console.log("Facture enregistrée :", lastInvoice);
+
+            fiscalConfirmed.value = false;
+            fiscalData.value = null;
+
+            // Vérifier si la fiscalisation est activée
+            await checkFiscalConfiguration();
+
+            // Afficher le dialogue adapté
             showInvoiceDialog.value = true;
+
              invoiceItems.value = [];
              totalAmount.value = 0;
 
@@ -652,8 +707,164 @@ async function createInvoice(){
       }
 }
 
-// annuler la facture 
+// verificcation de la fiscalisation
+async function checkFiscalConfiguration() {
+    fiscalChecking.value = true;
 
+    try {
+        const response = await getFiscalConfigurations();
+
+        const data = response.data;
+        const configurations = Array.isArray(data)
+            ? data
+            : (data.results || []);
+
+        fiscalConfigActive.value = configurations.some(
+            config => config.is_active === true
+        );
+
+    } catch (error) {
+        console.error("Erreur récupération configuration fiscale :", error);
+
+        fiscalConfigActive.value = false;
+
+        toast.add({
+            severity: 'warn',
+            summary: 'Configuration fiscale',
+            detail: 'Impossible de vérifier la configuration fiscale. La facture reste enregistrée.',
+            life: 5000
+        });
+
+    } finally {
+        fiscalChecking.value = false;
+    }
+}
+
+// normalisation de la facture 
+async function onNormalizeSelected() {
+    if (!lastInvoice?.id) {
+        toast.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: "Identifiant de facture introuvable.",
+            life: 4000
+        });
+        return;
+    }
+
+    fiscalNormalizing.value = true;
+
+    try {
+        const result = await normalizeInvoice(lastInvoice.id);
+        console.log("reponse :", result);
+        if (
+            result.success === true &&
+            result.status === 'CONFIRMED'
+        ) {
+            fiscalConfirmed.value = true;
+
+            // Récupérer les données DGI retournées
+            const dgi = result.dgi || {};
+            const dgiResponse = dgi.dgi_response || {};
+
+            fiscalData.value = {
+                uid: dgi.dgi_uid || dgiResponse.uid || null,
+                nim: dgiResponse.nim || null,
+                qrCode: dgiResponse.qrCode || null,
+                codeDEFDGI: dgiResponse.codeDEFDGI || null,
+                counters: dgiResponse.counters || null,
+                dateTime: dgiResponse.dateTime || null
+            };
+
+            // Ajouter les données fiscales à la facture à imprimer
+            lastInvoice = {
+                ...lastInvoice,
+                dgi_confirmed: true,
+                dgi_uid: fiscalData.value.uid,
+                dgi_nim: fiscalData.value.nim,
+                dgi_qr_code: fiscalData.value.qrCode,
+                dgi_code_def: fiscalData.value.codeDEFDGI,
+                dgi_counters: fiscalData.value.counters,
+                dgi_datetime: fiscalData.value.dateTime
+            };
+
+            toast.add({
+                severity: 'success',
+                summary: 'Facture fiscalisée',
+                detail: 'La facture a été confirmée avec succès par la DGI.',
+                life: 5000
+            });
+
+        }
+
+    } catch (error) {
+        console.error('Erreur normalisation DGI :', error);
+
+        toast.add({
+            severity: 'error',
+            summary: 'Échec de normalisation',
+            detail: getFiscalError(error),
+            life: 6000
+        });
+
+    } finally {
+        fiscalNormalizing.value = false;
+    }
+}
+// generer le qr code
+
+function generateEscPosQRCode(value) {
+    if (!value) return '';
+
+    const bytes = Array.from(new TextEncoder().encode(value));
+
+    const command = (...values) =>
+        String.fromCharCode(...values);
+
+    // Initialisation du QR Code
+    let qr = command(
+        0x1D, 0x28, 0x6B,
+        0x04, 0x00,
+        0x31, 0x41, 0x32, 0x00
+    );
+
+    // Taille du QR Code
+    qr += command(
+        0x1D, 0x28, 0x6B,
+        0x03, 0x00,
+        0x31, 0x43, 0x06
+    );
+
+    // Niveau de correction d'erreur
+    qr += command(
+        0x1D, 0x28, 0x6B,
+        0x03, 0x00,
+        0x31, 0x45, 0x30
+    );
+
+    // Stockage des données
+    const length = bytes.length + 3;
+
+    qr += command(
+        0x1D, 0x28, 0x6B,
+        length & 0xFF,
+        (length >> 8) & 0xFF,
+        0x31, 0x50, 0x30
+    );
+
+    qr += command(...bytes);
+
+    // Impression du QR Code
+    qr += command(
+        0x1D, 0x28, 0x6B,
+        0x03, 0x00,
+        0x31, 0x51, 0x30
+    );
+
+    return qr;
+}
+
+// annuler la facture 
 function confirmCancelInvoice(){
   showCancelConfirm.value = true;
 }
@@ -797,6 +1008,7 @@ function printHeader(name) {
     ];
 }
 
+
 async function printInvoice(invoice) {
     try {
         const printerName = localStorage.getItem('printerName');
@@ -858,7 +1070,41 @@ async function printInvoice(invoice) {
         data.push(`TVA           : ${tvaInvoice.toFixed(2)} ${currency}\n`);
         data.push(`Reste         : ${invoice.change.toFixed(2)} ${currency}\n`);
         data.push('-'.repeat(lineLength) + '\n');
-        
+        // Informations fiscales DGI
+        if (invoice.dgi_confirmed === true) {
+
+            data.push('-'.repeat(lineLength) + '\n');
+
+            data.push(centerText('FACTURE NORMALISEE DGI', lineLength) + '\n');
+            data.push(centerText('CONFIRMEE', lineLength) + '\n');
+
+            data.push(`NIM : ${invoice.dgi_nim || ''}\n`);
+
+            data.push(
+                `DEF/DGI : ${invoice.dgi_code_def || ''}\n`
+            );
+
+            data.push(
+                `Compteurs : ${invoice.dgi_counters || ''}\n`
+            );
+
+            data.push('-'.repeat(lineLength) + '\n');
+
+            if (invoice.dgi_qr_code) {
+                data.push('\x1B\x61\x01'); // Centrer
+
+                data.push(
+                    generateEscPosQRCode(invoice.dgi_qr_code)
+                );
+
+                data.push('\n');
+                data.push('\x1B\x61\x00'); // Alignement gauche
+
+                data.push(
+                    centerText('Scannez le QR Code DGI', lineLength) + '\n'
+                );
+            }
+        }
         // Message final centré
         data.push(centerText(`${invoice.invoice_number}`, lineLength) + '\n\n');
         data.push(centerText('Merci de votre confiance !', lineLength) + '\n\n');
@@ -870,7 +1116,7 @@ async function printInvoice(invoice) {
                 ...data,
                 '\x1D\x56\x41\x10' // Coupe papier pour CHAQUE copie
             ];
-          await qz.print(config, data);
+          await qz.print(config, printData);
         }
        
 
@@ -1145,7 +1391,37 @@ async function generatePdfInvoice(invoice) {
             <span class="total-exchange">({{ exchangeRate(change) }})</span>
           </div>
         </div>
- 
+
+      <!-- Mode de paiement -->
+      <div class="mt-2 flex flex-col gap-1">
+        <label class="field-label">Mode de paiement</label>
+
+        <div class="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Mode de paiement">
+          <button
+            v-for="m in paymentMethods"
+            :key="m.value"
+            type="button"
+            role="radio"
+            :aria-checked="paymentMethod === m.value"
+            class="relative flex flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1.5 text-[11px] font-medium leading-tight transition
+                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            :class="paymentMethod === m.value
+              ? 'border-primary bg-primary/10 text-primary'
+              : 'border-surface-200 bg-surface-0 text-surface-600 hover:border-surface-400 hover:bg-surface-50 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-300 dark:hover:border-surface-500 dark:hover:bg-surface-800'"
+            @click="selectPaymentMethod(m.value)"
+          >
+            <i :class="[m.icon, 'text-base']"></i>
+            <span class="w-full truncate text-center">{{ m.label }}</span>
+
+            <i
+              v-if="paymentMethod === m.value"
+              class="pi pi-check-circle absolute right-1 top-1 text-[10px]"
+            ></i>
+          </button>
+        </div>
+      </div>
+
+
         <div class="payment-row">
           <label class="field-label">Montant payé</label>
           <InputNumber
@@ -1159,8 +1435,23 @@ async function generatePdfInvoice(invoice) {
             @input="onInput"
           />
         </div>
+
+                      <!-- Référence Mobile Money -->
+        <div v-if="paymentMethod === 'MOBILE_MONEY'" class="payment-row">
+            <label class="field-label">
+                Référence de paiement Mobile Money
+            </label>
+
+            <InputText
+                v-model="paymentReference"
+                placeholder="Ex. MPESA123456789"
+                class="payment-input"
+            />
+        </div>
+
       </div>
- 
+
+
       <!-- Actions -->
       <div class="invoice-actions">
         <button class="action-btn cancel" @click="confirmCancelInvoice">
@@ -1251,34 +1542,119 @@ async function generatePdfInvoice(invoice) {
 
 
 
-<Dialog 
-    v-model:visible="showInvoiceDialog" 
-    header="Choisir une action" 
-    :modal="true" 
+<!-- Remplace uniquement ton <Dialog>. Aucun nouvel import, la logique est inchangée. -->
+<Dialog
+    v-model:visible="showInvoiceDialog"
+    :header="fiscalConfigActive && !fiscalConfirmed
+        ? 'Normalisation fiscale DGI'
+        : 'Choisir une action'"
+    modal
     :closable="false"
-    style="width: 350px"
+    :style="{ width: '26rem' }"
+    :breakpoints="{ '480px': '94vw' }"
 >
-    <div class="flex flex-column gap-3">
+    <div class="flex flex-col gap-6">
 
-        <Button 
-            label="🖨️ Imprimer la facture" 
-            class="p-button-primary w-full"
-            @click="onPrintSelected"
-        />
+        <!-- Configuration fiscale active -->
+        <template v-if="fiscalConfigActive && !fiscalConfirmed">
+            <div class="flex flex-col items-center gap-3 text-center">
+                <span class="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <i class="pi pi-shield text-3xl"></i>
+                </span>
 
-        <Button 
-            label="Télécharger en PDF" 
-            class="p-button-secondary w-full"
-            @click="onPdfSelected"
-        />
+                <div>
+                    <h3 class="m-0 text-lg font-semibold text-surface-900 dark:text-surface-0">
+                        Normaliser cette facture ?
+                    </h3>
+                    <p class="m-0 mt-2 text-sm leading-relaxed text-muted-color">
+                        Une configuration fiscale active a été détectée. Transmettre cette facture
+                        à la DGI permet d'obtenir son QR Code et ses références fiscales.
+                    </p>
+                </div>
+            </div>
 
-        <Button 
-            label="Fermer" 
-            class="p-button-danger w-full"
-            @click="showInvoiceDialog = false"
-        />
+            <div class="flex flex-col gap-2">
+                <Button
+                    label="Normaliser avec la DGI"
+                    icon="pi pi-shield"
+                    fluid
+                    :loading="fiscalNormalizing"
+                    :disabled="fiscalNormalizing"
+                    @click="onNormalizeSelected"
+                />
+                <Button
+                    label="Imprimer sans normalisation"
+                    icon="pi pi-print"
+                    severity="secondary"
+                    outlined
+                    fluid
+                    :disabled="fiscalNormalizing"
+                    @click="onPrintSelected"
+                />
+                <Button
+                    label="Télécharger en PDF"
+                    icon="pi pi-file-pdf"
+                    severity="secondary"
+                    outlined
+                    fluid
+                    :disabled="fiscalNormalizing"
+                    @click="onPdfSelected"
+                />
+            </div>
+        </template>
+
+        <!-- Après confirmation DGI ou sans configuration active -->
+        <template v-else>
+            <div v-if="fiscalConfirmed" class="flex flex-col items-center gap-3 text-center">
+                <span class="flex size-16 items-center justify-center rounded-full bg-green-500/10 text-green-600 dark:text-green-400">
+                    <i class="pi pi-check-circle text-3xl"></i>
+                </span>
+
+                <div>
+                    <h3 class="m-0 text-lg font-semibold text-surface-900 dark:text-surface-0">
+                        Facture confirmée par la DGI
+                    </h3>
+                    <p class="m-0 mt-2 text-sm leading-relaxed text-muted-color">
+                        Le QR Code et les références fiscales seront ajoutés à votre impression.
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <Button
+                    label="Imprimer la facture"
+                    icon="pi pi-print"
+                    fluid
+                    @click="onPrintSelected"
+                />
+                <Button
+                    label="Télécharger en PDF"
+                    icon="pi pi-file-pdf"
+                    severity="secondary"
+                    outlined
+                    fluid
+                    @click="onPdfSelected"
+                />
+            </div>
+        </template>
+
+        <!-- Fermer -->
+        <div class="border-t border-surface-200 pt-3 dark:border-surface-700">
+            <Button
+                label="Fermer"
+                icon="pi pi-times"
+                severity="secondary"
+                text
+                fluid
+                :disabled="fiscalNormalizing"
+                @click="showInvoiceDialog = false"
+            />
+        </div>
+
     </div>
 </Dialog>
+
+
 
 <Dialog v-model:visible="showCancelConfirm" header="Annuler la facture" modal class="w-80">
   <p class="text-center text-gray-700 mb-4">Voulez-vous vraiment annuler cette facture ?</p>
