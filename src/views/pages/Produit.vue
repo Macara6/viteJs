@@ -1,5 +1,6 @@
 
 <script setup>
+import LoadingOverlay from '@/components/LoadingOverlay.vue';
 import SecretCodeDialog from '@/components/SecretCodeDialog.vue';
 import {
   addStockAPI,
@@ -823,8 +824,8 @@ async function saveProduct() {
         const formData = new FormData();
 
         Object.entries(productData).forEach(([key, value]) => {
-            // L'image sera ajoutée séparément
-            if (key === 'image') return;
+            // Champs traités séparément
+            if (['image', 'tva', 'tax_group'].includes(key)) return;
 
             if (value === null || value === undefined) {
                 return;
@@ -836,6 +837,10 @@ async function saveProduct() {
                 formData.append(key, String(value));
             }
         });
+
+        // Envoyer explicitement les champs fiscaux
+        formData.append('tva', productData.tva ? 'true' : 'false');
+        formData.append('tax_group', productData.tax_group || 'A');
 
         // Nouvelle image sélectionnée
         if (selectedImage.value) {
@@ -1241,13 +1246,12 @@ function formatFullAmount(value) {
   </div>
 
   <!-- === LOADING === -->
-  <div v-if="isLoading" class="loading-state">
-    <i class="pi pi-spin pi-spinner text-[#004D4A]" style="font-size: 2rem"></i>
-    <p class="text-sm text-slate-400 mt-3 font-medium">Chargement des produits...</p>
-  </div>
-
+   <LoadingOverlay
+      :loading="isLoading"
+      message="Récupération de vos clients..."
+    />
   <!-- === DATATABLE === -->
-  <div v-else class="table-card">
+  <div class="table-card">
   <DataTable
     ref="dt"
     v-model:selection="selectedProducts"

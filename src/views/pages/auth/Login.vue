@@ -110,261 +110,132 @@ const handleLogin = async() => {
   
 }
 
-
 </script>
 
+<!-- Remplace ton <template> ET supprime tout le bloc <style scoped> : il n'est plus nécessaire.
+     Le <script> ne change pas (username, password, rememberMe, loading, errorMessage, handleLogin).
+     Logo : copie bilasol-logo.svg dans /public (ou remets ton ancien chemin /demo/bila_shop.png). -->
 <template>
-<div class="min-h-screen flex items-center justify-center bg-white px-4 py-8 overflow-hidden relative">
+  <div class="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 px-4 py-8">
 
-  <!-- Décorations fond -->
-  <div class="absolute top-0 right-0 w-[500px] h-[500px] rounded-full
-              bg-[#004D4A]/5 blur-3xl translate-x-1/3 -translate-y-1/3 pointer-events-none"></div>
-  <div class="absolute bottom-0 left-0 w-[400px] h-[400px] rounded-full
-              bg-[#004D4A]/5 blur-3xl -translate-x-1/3 translate-y-1/3 pointer-events-none"></div>
+    <!-- Fond discret -->
+    <div class="pointer-events-none absolute -right-40 -top-40 size-[28rem] rounded-full bg-[#004D4A]/5 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-40 -left-40 size-[24rem] rounded-full bg-[#004D4A]/5 blur-3xl"></div>
 
-  <!-- CARD -->
-  <div class="relative w-full max-w-md z-10">
-    <div class="bg-white rounded-3xl border border-slate-100
-                shadow-[0_8px_40px_rgba(0,77,74,0.10)]
-                p-6 sm:p-8 md:p-10">
+    <main class="relative z-10 w-full max-w-md">
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_8px_40px_rgba(0,77,74,0.08)] sm:p-9">
 
-      <!-- LOGO + TITRE -->
-      <div class="text-center mb-8">
-        <img
-          src="/demo/bilasol_v5.webp"
-          class="h-16 sm:h-20 w-auto mx-auto mb-5 object-contain drop-shadow-sm"
-          alt="BilaTech"
-        />
+        <!-- Logo + titre -->
+        <header class="mb-8 text-center">
+          <img
+            src="/demo/bila_shop.png"
+            alt="Bilasol"
+            class="mx-auto mb-6 h-12 w-auto select-none object-contain sm:h-14"
+          />
+          <h1 class="m-0 text-2xl font-bold tracking-tight text-slate-900">Connexion</h1>
+          <p class="m-0 mt-1.5 text-sm text-slate-500">Accédez à votre espace Bila-Sol</p>
+        </header>
 
-        <h2 class="text-2xl font-bold text-slate-800 tracking-tight">
-          Connexion
-        </h2>
-        <p class="text-slate-500 text-sm mt-1.5">
-          Accédez à votre espace Bila-Sol
-        </p>
-      </div>
-
-      <!-- ERROR -->
-      <Transition
-        enter-active-class="transition-all duration-300 ease-out"
-        enter-from-class="opacity-0 -translate-y-1"
-        enter-to-class="opacity-100 translate-y-0"
-      >
-        <div
-          v-if="errorMessage"
-          class="flex items-center gap-2.5 p-3.5 rounded-2xl mb-5
-                 bg-red-50 border border-red-200 text-red-600 text-sm"
+        <!-- Erreur -->
+        <Transition
+          enter-active-class="transition duration-300 ease-out"
+          enter-from-class="opacity-0 -translate-y-1"
+          leave-active-class="transition duration-200 ease-in"
+          leave-to-class="opacity-0"
         >
-          <i class="pi pi-exclamation-triangle text-red-500 flex-shrink-0"></i>
-          {{ errorMessage }}
-        </div>
-      </Transition>
+          <div
+            v-if="errorMessage"
+            class="mb-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-600"
+            role="alert"
+          >
+            <i class="pi pi-exclamation-triangle mt-0.5 shrink-0"></i>
+            <span>{{ errorMessage }}</span>
+          </div>
+        </Transition>
 
-      <!-- FORM -->
-      <div class="space-y-4">
+        <!-- Formulaire (Entrée = connexion) -->
+        <form class="flex flex-col gap-5" novalidate @submit.prevent="handleLogin">
 
-        <!-- USERNAME -->
-        <div class="form-group">
-          <label class="form-label">
-            <i class="pi pi-user text-xs text-[#004D4A]"></i>
-            Nom d'utilisateur
-          </label>
-          <InputText
-            v-model="username"
-            placeholder="Entrez votre nom d'utilisateur"
-            class="login-input"
-            inputClass="w-full bg-transparent border-none outline-none text-slate-800 placeholder-slate-400"
-          />
-        </div>
+          <!-- Identifiant -->
+          <div class="flex flex-col gap-2">
+            <label for="username" class="text-sm font-medium text-slate-700">Nom d'utilisateur</label>
+            <InputText
+              id="username"
+              v-model="username"
+              fluid
+              autocomplete="username"
+              placeholder="Entrez votre nom d'utilisateur"
+              class="!h-12 !rounded-xl !border-slate-200 !bg-slate-50 !text-sm focus:!border-[#004D4A] focus:!bg-white focus:!ring-2 focus:!ring-[#004D4A]/15"
+            />
+          </div>
 
-        <!-- PASSWORD -->
-        <div class="form-group">
-          <label class="form-label">
-            <i class="pi pi-lock text-xs text-[#004D4A]"></i>
-            Mot de passe
-          </label>
+          <!-- Mot de passe -->
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <label for="password" class="text-sm font-medium text-slate-700">Mot de passe</label>
+              <RouterLink
+                to="/reset"
+                class="text-xs font-semibold text-[#004D4A] no-underline hover:underline"
+              >
+                Mot de passe oublié ?
+              </RouterLink>
+            </div>
+            <Password
+              inputId="password"
+              v-model="password"
+              fluid
+              toggleMask
+              :feedback="false"
+              autocomplete="current-password"
+              placeholder="Entrez votre mot de passe"
+              inputClass="!h-12 !rounded-xl !border-slate-200 !bg-slate-50 !text-sm focus:!border-[#004D4A] focus:!bg-white focus:!ring-2 focus:!ring-[#004D4A]/15"
+            />
+          </div>
 
-<!-- PASSWORD : on retire "login-input" du wrapper, on garde juste w-full -->
-        <Password
-          v-model="password"
-          :toggleMask="true"
-          :feedback="false"
-          placeholder="Entrez votre mot de passe"
-          class="w-full"
-          inputClass="w-full bg-transparent border-none outline-none text-slate-800 placeholder-slate-400"
-        />
-        </div>
-
-        <!-- REMEMBER ME -->
-        <div class="flex items-center gap-2.5 py-1">
-          <input
-            type="checkbox"
-            v-model="rememberMe"
-            id="rememberMe"
-            class="w-4 h-4 rounded accent-[#004D4A] cursor-pointer"
-          />
-          <label for="rememberMe" class="text-sm text-slate-500 cursor-pointer select-none">
+          <!-- Se souvenir de moi -->
+          <label for="rememberMe" class="flex cursor-pointer select-none items-center gap-2.5 text-sm text-slate-600">
+            <input
+              id="rememberMe"
+              v-model="rememberMe"
+              type="checkbox"
+              class="size-4 cursor-pointer rounded accent-[#004D4A]"
+            />
             Se souvenir de moi
           </label>
-        </div>
 
-        <!-- BOUTON CONNEXION -->
-        <button
-          @click="handleLogin"
-          :disabled="loading"
-          class="w-full flex items-center justify-center gap-2.5
-                 py-3.5 rounded-2xl
-                 bg-[#004D4A] hover:bg-[#006660]
-                 text-white text-sm font-bold
-                 shadow-lg shadow-[#004D4A]/20
-                 hover:shadow-[#004D4A]/30
-                 hover:scale-[1.02] active:scale-[0.98]
-                 transition-all duration-200
-                 disabled:opacity-60 disabled:cursor-not-allowed disabled:scale-100"
-        >
-          <i v-if="loading" class="pi pi-spin pi-spinner text-sm"></i>
-          <i v-else class="pi pi-sign-in text-sm"></i>
-          <span>{{ loading ? 'Connexion...' : 'Se connecter' }}</span>
-        </button>
+          <!-- Bouton -->
+          <Button
+            type="submit"
+            :label="loading ? 'Connexion…' : 'Se connecter'"
+            icon="pi pi-sign-in"
+            :loading="loading"
+            :disabled="loading"
+            fluid
+            class="!h-12 !rounded-xl !border-[#004D4A] !bg-[#004D4A] !text-sm !font-semibold hover:!border-[#006660] hover:!bg-[#006660]"
+          />
+        </form>
 
-        <!-- DIVIDER -->
-        <div class="flex items-center gap-3 py-2">
-          <div class="flex-1 h-px bg-slate-100"></div>
-          <span class="text-xs text-slate-400 font-medium">ou</span>
-          <div class="flex-1 h-px bg-slate-100"></div>
-        </div>
-
-        <!-- LIENS -->
-        <div class="flex flex-col gap-2">
-
-          <RouterLink
-            to="/reset"
-            class="login-link-btn"
-          >
-            <i class="pi pi-key text-xs"></i>
-            Mot de passe oublié ?
-          </RouterLink>
-
-          <RouterLink
-            to="/signup"
-            class="login-link-btn"
-          >
-            <i class="pi pi-user-plus text-xs"></i>
-            Créer un compte
-          </RouterLink>
-<!-- LIENS 
+        <!-- Liens secondaires -->
+        <div class="mt-7 flex flex-col items-center gap-2 border-t border-slate-100 pt-6 text-sm">
+          <p class="m-0 text-slate-500">
+            Pas encore de compte ?
+            <RouterLink to="/signup" class="font-semibold text-[#004D4A] no-underline hover:underline">
+              Créer un compte
+            </RouterLink>
+          </p>
           <RouterLink
             to="/Payment"
-            class="login-link-btn"
+            class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 no-underline transition hover:text-[#004D4A]"
           >
-            <i class="pi pi-refresh text-xs"></i>
+            <i class="pi pi-refresh text-[11px]"></i>
             Réabonnement
           </RouterLink>
---> 
         </div>
-
       </div>
 
-      <!-- FOOTER -->
-      <p class="text-center text-xs text-slate-400 mt-8 pt-6 border-t border-slate-100">
+      <p class="m-0 mt-6 text-center text-xs text-slate-400">
         © 2026 BilaTech — Tous droits réservés
       </p>
-
-    </div>
+    </main>
   </div>
-
-</div>
 </template>
-
-<style scoped>
-
-.form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-}
-
-.form-label {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #64748b;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.login-input,
-:deep(.p-password input) {
-    box-sizing: border-box;
-    width: 100%;
-    height: 48px;
-    padding: 0.75rem 1rem;
-    border-radius: 14px;
-    font-size: 0.875rem;
-    font-weight: 500;
-    line-height: 1.25rem;
-    color: #1e293b;
-    background-color: #f8fafc;
-    border: 1.5px solid #e2e8f0;
-    outline: none;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
-}
-
-.login-input:focus,
-:deep(.p-password input:focus) {
-   
-    box-shadow: 0 0 0 3px rgba(0, 77, 74, 0.08);
-    background-color: #fff;
-}
-
-:deep(.p-password) {
-    width: 100%;
-}
-
-:deep(.p-password input) {
-    width: 100%;
-    padding: 0.75rem 1rem;
-    border-radius: 14px;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: #1e293b;
-    background-color: #f8fafc;
-    border: 1.5px solid #e2e8f0;
-    outline: none;
-    transition: all 0.2s ease;
-}
-
-:deep(.p-password .p-icon-field),
-:deep(.p-password-input) {
-    width: 100%;
-}
-
-:deep(.p-password input) {
-    padding-right: 2.75rem; /* espace pour l'icône œil sans réduire la hauteur */
-}
-
-.login-link-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    padding: 0.65rem 1rem;
-    border-radius: 14px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: #004D4A;
-    background-color: #f0faf9;
-    border: 1.5px solid rgba(0, 77, 74, 0.1);
-    transition: all 0.2s ease;
-    text-decoration: none;
-}
-
-.login-link-btn:hover {
-    background-color: #004D4A;
-    color: #fff;
-    border-color: #004D4A;
-    transform: translateY(-1px);
-}
-</style>

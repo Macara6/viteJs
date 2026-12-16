@@ -1,8 +1,8 @@
 <script setup>
+import LoadingOverlay from '@/components/LoadingOverlay.vue';
 import SecretCodeDialog from '@/components/SecretCodeDialog.vue';
 import { checkSecretKeyStatus, fetchDashboardAPI, generateReportAPI, getUsersCreatedByMe } from '@/service/Api';
 import { computed, onMounted, ref } from 'vue';
-
 // ── Filtres ──
 
 const periodPreset = ref('today')
@@ -14,11 +14,19 @@ const exchangeRate = ref(0);
 const allUsers = ref([])
 
 const selectedUser = ref(null)
-
+const loading = ref(false);
 onMounted(async () => {
+   loading.value = true
+  try{
     await getDashbord();
     await fetchUsers();
     await loadSecretKeyStatus()
+  }catch(error){
+
+  }finally{
+    loading.value = false
+  }
+   
 })
 
 
@@ -678,9 +686,15 @@ const doughnutOptions = ref({
 
 
 <template>
-
+  
   <div class="min-h-screen bg-slate-50 px-5 md:px-8 py-8">
     <!-- HEADER PAGE -->
+
+    <LoadingOverlay
+      :loading="loading"
+      message="Synchronisation des données..."
+    />
+
     <div class="max-w-7xl mx-auto mb-6 flex items-center justify-between flex-wrap gap-3">
 
     <div>

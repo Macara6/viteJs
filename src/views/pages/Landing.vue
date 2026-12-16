@@ -1,9 +1,9 @@
 <script setup>
 
+import LoadingOverlay from '@/components/LoadingOverlay.vue';
 import { sendCommentAPI } from '@/service/Api';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-
 const router = useRouter();
 const email = ref('');
 const comment = ref('');
@@ -299,49 +299,12 @@ const startStatsAnimation = () => {
 <template>
 
     <div class="bg-white text-gray-800 font-sans">
+     <LoadingOverlay
+        :loading="isPageLoading"
+        message="Synchronisation de la page..."
+      />
 
-
-      <Transition
-        enter-active-class="transition-opacity duration-300"
-        leave-active-class="transition-opacity duration-500"
-        leave-to-class="opacity-0"
-      >
-        <div
-          v-if="isPageLoading"
-          class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white"
-        >
-          <!-- Décoration fond subtile -->
-          <div class="absolute top-0 right-0 w-[400px] h-[400px] rounded-full
-                      bg-[#004D4A]/5 blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
-          <div class="absolute bottom-0 left-0 w-[350px] h-[350px] rounded-full
-                      bg-[#004D4A]/5 blur-3xl translate-y-1/2 -translate-x-1/3 pointer-events-none"></div>
-
-          <!-- Logo -->
-          <div class="relative z-10 flex flex-col items-center">
-            <div class="relative mb-6">
-              <div class="absolute inset-0 rounded-2xl bg-[#004D4A]/10 blur-xl scale-125"></div>
-              <img
-                src="/demo/bilasol_v5.webp"
-                class="relative  h-12 mx-auto mb-4  rounded-2xl object-cover shadow-[0_8px_24px_rgba(0,77,74,0.15)]"
-                alt="BilaTech"
-              />
-            </div>
-
-            <!-- Spinner -->
-            <div class="loader-spinner mb-4"></div>
-
-            <!-- Texte -->
-            <p class="text-sm font-medium text-slate-400 tracking-wide">
-              Chargement en cours...
-            </p>
-          </div>
-
-          <!-- Barre de progression bas d'écran -->
-          <div class="absolute bottom-0 left-0 w-full h-0.5 bg-slate-100 overflow-hidden">
-            <div class="loader-bar"></div>
-          </div>
-        </div>
-      </Transition>
+    
 
      <div id="home" class="landing-wrapper overflow-visible">
 
@@ -357,8 +320,8 @@ const startStatsAnimation = () => {
   <!-- LOGO -->
   <a href="#" class="flex items-center flex-shrink-0">
     <img
-      src="/demo/bilasol_v5.webp"
-      class="h-9 md:h-10 w-auto object-contain"
+      src="/demo/bila_shop.png"
+      class="h-10 md:h-11 w-auto object-contain"
     />
   </a>
 

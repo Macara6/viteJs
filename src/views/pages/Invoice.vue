@@ -1,4 +1,5 @@
 <script setup>
+import LoadingOverlay from '@/components/LoadingOverlay.vue';
 import {
   cancelInvoiceAPI,
   checkSecretKeyStatus,
@@ -11,14 +12,13 @@ import {
   getUsersCreatedByMe
 } from '@/service/Api';
 import { clearAllCache, loadCache, saveCache } from '@/utils/cache';
+import { formatDateForAPI } from '@/utils/formatters';
 import { FilterMatchMode } from '@primevue/core/api';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { useToast } from 'primevue/usetoast';
 import QrcodeVue from 'qrcode.vue';
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
-
-import { formatDateForAPI } from '@/utils/formatters';
 
 // --- Toast & Loading ---
 const toast = useToast();
@@ -575,9 +575,9 @@ async function downloadInvoice() {
   }finally{
     isGeneratingInvoice.value = false;
   }
-
  
 }
+
 
 async function downloadPDF() {
   const element = document.getElementById('cashout-pdf-content');
@@ -763,13 +763,18 @@ onMounted(async () => {
 
       <!-- HEADER -->
       <template #header>
+        
+          <!-- Remplace ton bloc <Transition name="loader" appear> et supprime le CSS associé
+     (.loader-*, .animate-logo, .loading-progress).
+     Place bilasol-icon.svg dans /public. Si ProgressBar n'est pas enregistré globalement :
+     import ProgressBar from 'primevue/progressbar' -->
 
-        <div v-if="loading" class="loading-state">
-          <i class="pi pi-spin pi-spinner text-[#004D4A]" style="font-size: 2rem"></i>
-          <p class="text-sm text-slate-400 mt-3 font-medium">Chargement des factures...</p>
-        </div>
+       <LoadingOverlay
+        :loading="loading"
+        message="Chargement des factures..."
+      />
 
-        <div v-else class="flex flex-col gap-4">
+        <div  class="flex flex-col gap-4">
 
           <!-- Ligne du haut -->
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -816,6 +821,7 @@ onMounted(async () => {
           </span>
 
         </div>
+
       </template>
 
       <!-- Colonnes -->
