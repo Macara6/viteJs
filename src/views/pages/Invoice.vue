@@ -15,6 +15,7 @@ import { FilterMatchMode } from '@primevue/core/api';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { useToast } from 'primevue/usetoast';
+import QrcodeVue from 'qrcode.vue';
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 
 import { formatDateForAPI } from '@/utils/formatters';
@@ -298,8 +299,8 @@ async function ViewDetailInvoice(invoiceId) {
     const details = await fetchInvoiceDetail(invoiceId);
     selectedInvoices.value = invoiceId;
     invoiceDetails.value = details;
-    console.log('invoice detail :', invoiceDetails.value );
-    console.log('invoice seletected :', selectedInvoices.value);
+    //console.log('invoice detail :', invoiceDetails.value );
+    //console.log('invoice seletected :', selectedInvoices.value);
     showModal.value = true;
   } catch(err) {
     
@@ -1205,7 +1206,54 @@ onMounted(async () => {
  
             <!-- ══════════════ PIED : QR + N° FACTURE ══════════════ -->
             <div class="invoice-bottom">
- 
+
+            <!-- INFORMATIONS DE FISCALISATION DGI -->
+            <div
+              v-if="invoices.find(c => c.id === selectedInvoices)?.dgi_normalized"
+              class="dgi-section"
+            >
+              <div class="dgi-title">
+                FACTURE NORMALISÉE DGI
+              </div>
+
+              <div class="dgi-content">
+
+                <!-- Informations DGI à gauche -->
+                <div class="dgi-details">
+                  <div class="dgi-item">
+                    <span class="dgi-label">NIM :</span>
+                    <span>
+                      {{ invoices.find(c => c.id === selectedInvoices)?.dgi_nim || '—' }}
+                    </span>
+                  </div>
+
+                  <div class="dgi-item">
+                    <span class="dgi-label">Code DEF :</span>
+                    <span>
+                      {{ invoices.find(c => c.id === selectedInvoices)?.dgi_code_def || '—' }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- QR Code à droite -->
+                <div class="dgi-qr-container">
+                  <QrcodeVue
+                    v-if="invoices.find(c => c.id === selectedInvoices)?.dgi_qr_code"
+                    :value="invoices.find(c => c.id === selectedInvoices).dgi_qr_code"
+                    :size="90"
+                    level="M"
+                    render-as="svg"
+                  />
+
+                  <span v-else class="qr-unavailable">
+                    QR indisponible
+                  </span>
+                </div>
+
+              </div>
+            </div>
+
+
               <div class="bottom-left">
  
                 <div class="invoice-number-block">
@@ -1730,5 +1778,70 @@ onMounted(async () => {
     padding-left: 0;
   }
 }
+/*  section pour les inforamtion de la DGI facture normaliée*/
+.dgi-section {
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px;
+  border: 1px dashed #555;
+  border-radius: 6px;
+  box-sizing: border-box;
+}
 
+.dgi-title {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  margin-bottom: 10px;
+  letter-spacing: 0.5px;
+}
+
+.dgi-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dgi-details {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.dgi-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+
+.dgi-label {
+  font-weight: 800;
+  color: #333;
+}
+
+.dgi-qr-container {
+  width: 96px;
+  min-width: 96px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 3px;
+  background: #fff;
+}
+
+.dgi-qr-container svg {
+  display: block;
+  width: 90px;
+  height: 90px;
+}
+
+.qr-unavailable {
+  font-size: 8px;
+  text-align: center;
+}
 </style>

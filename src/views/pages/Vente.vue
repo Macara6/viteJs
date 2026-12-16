@@ -1,7 +1,7 @@
 
 
 <script setup>
-      import { createCustomer, createInvoiceAPI, fetchCustomer, fetchProduits, fetchUserProfilById } from '@/service/Api';
+      import { clientInvoiceAPI, createCustomer, createInvoiceAPI, fetchCustomer, fetchProduits, fetchUserProfilById } from '@/service/Api';
 
 import {
   getFiscalConfigurations,
@@ -79,7 +79,7 @@ const showPendingDialog = ref(false);
 
 const showInvoiceDialog =ref(false);
 let lastInvoice = null; // pour stocker la facture pendant un  moment
-
+const invoicePdfId = null;
 const showCancelConfirm = ref(false);
 
 const customers = ref([]);
@@ -934,12 +934,13 @@ function cancelInvoiceConfirmed(){
 // imprimer avec l'imprimante
 function  onPrintSelected(){
    showInvoiceDialog.value = false;
+   
    printInvoice(lastInvoice);
 }
 // imprimer le PDF
 function onPdfSelected(){
   showInvoiceDialog.value = false;
-  generatePdfInvoice(lastInvoice);
+  downloadInvoice(lastInvoice);
 }
 
 // mettre la facture en attente
@@ -1156,7 +1157,6 @@ async function printInvoice(invoice) {
         }
        
 
-
         alert("Facture imprimée avec succès !");
     } catch (err) {
         console.error(err);
@@ -1167,7 +1167,34 @@ async function printInvoice(invoice) {
 
 import jsPDF from "jspdf";
 
+const isGeneratingInvoice = ref(false)
+
+async function downloadInvoice(selectedInvoice) {
+   isGeneratingInvoice.value = true
+  try{
+
+      const pdfBlob = await clientInvoiceAPI({
+      invoice_id:selectedInvoice.id
+    })
+    const blob = new Blob( [pdfBlob], { type: 'application/pdf' } );
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'factures.pdf';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  }catch(error){
+    
+  }finally{
+    isGeneratingInvoice.value = false;
+  }
+ 
+}
+
 async function generatePdfInvoice(invoice) {
+
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
 
     doc.setFontSize(18);
@@ -1856,7 +1883,62 @@ async function generatePdfInvoice(invoice) {
 
  </Dialog>
 
+
+
+
+<!-- Remplace ton bloc <Transition> ET supprime tout le CSS .invoice-loading-* / .spinner-ring / .loading-* -->
+<!-- Seul ajout éventuel dans le <script setup> si ProgressBar n'est pas enregistré globalement :
+     import ProgressBar from 'primevue/progressbar' -->
+
+<!-- OVERLAY DE CHARGEMENT FACTURE -->
+<Transition
+  enter-active-class="transition-opacity duration-200 ease-out"
+  enter-from-class="opacity-0"
+  leave-active-class="transition-opacity duration-200 ease-in"
+  leave-to-class="opacity-0"
+>
+  <div
+    v-if="isGeneratingInvoice"
+    class="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/70 p-5 backdrop-blur-sm"
+    role="status"
+    aria-live="polite"
+    aria-busy="true"
+  >
+    <div
+      class="w-full max-w-sm rounded-2xl border border-surface-200 bg-surface-0 px-7 py-9 text-center shadow-2xl dark:border-surface-700 dark:bg-surface-900"
+    >
+      <!-- Icône + anneau animé -->
+      <div class="relative mx-auto mb-6 flex size-20 items-center justify-center">
+        <span class="absolute inset-0 rounded-full bg-primary/10"></span>
+        <span
+          class="absolute inset-0 animate-spin rounded-full border-4 border-surface-200 border-t-primary dark:border-surface-700"
+        ></span>
+        <i class="pi pi-file-pdf relative text-3xl text-primary"></i>
+      </div>
+
+      <h3 class="m-0 text-lg font-bold text-surface-900 dark:text-surface-0">
+        Génération de la facture
+      </h3>
+
+      <p class="m-0 mt-2 text-sm leading-relaxed text-muted-color">
+        Veuillez patienter pendant la préparation de votre document PDF.
+      </p>
+
+      <ProgressBar mode="indeterminate" class="mt-6" style="height: 6px" />
+
+      <p class="m-0 mt-3 text-xs font-medium text-primary">
+        Traitement en cours…
+      </p>
+    </div>
   </div>
+</Transition>
+
+
+
+
+
+  </div>
+
 </template>
 
 
@@ -2186,4 +2268,122 @@ async function generatePdfInvoice(invoice) {
   .item-row { grid-template-columns: minmax(0, 1fr) auto 28px; }
   .item-total { grid-column: 1 / 3; text-align: left; }
 }
+
+
+/* transition */
+
+
+.invoice-loading-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.invoice-loading-card {
+    width: 100%;
+    max-width: 380px;
+    padding: 35px 28px;
+    background: #fff;
+    border-radius: 18px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.invoice-spinner {
+    width: 75px;
+    height: 75px;
+    position: relative;
+    margin: 0 auto 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.spinner-ring {
+    position: absolute;
+    inset: 0;
+    border: 4px solid #e2e8f0;
+    border-top-color: #2563eb;
+    border-right-color: #2563eb;
+    border-radius: 50%;
+    animation: invoice-spin 0.9s linear infinite;
+}
+
+.invoice-spinner .pi-file-pdf {
+    font-size: 27px;
+    color: #2563eb;
+}
+
+.invoice-loading-card h3 {
+    margin: 0 0 10px;
+    font-size: 19px;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.invoice-loading-card p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #64748b;
+}
+
+.loading-progress {
+    height: 5px;
+    width: 100%;
+    background: #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 25px 0 16px;
+}
+
+.loading-progress-bar {
+    height: 100%;
+    width: 35%;
+    background: #2563eb;
+    border-radius: 10px;
+    animation: invoice-progress 1.5s ease-in-out infinite;
+}
+
+.loading-note {
+    color: #2563eb;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.loading-note i {
+    margin-right: 5px;
+}
+
+@keyframes invoice-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes invoice-progress {
+    0% {
+        transform: translateX(-110%);
+    }
+    100% {
+        transform: translateX(300%);
+    }
+}
+
+.loading-fade-enter-active,
+.loading-fade-leave-active {
+    transition: opacity 0.25s ease;
+}
+
+.loading-fade-enter-from,
+.loading-fade-leave-to {
+    opacity: 0;
+}
+
 </style>
