@@ -1,6 +1,8 @@
 <script setup>
 import { fetchCommentsAPI, fetchProduits, fetchTrashedUser } from '@/service/Api';
-import { computed, onMounted, ref } from 'vue';
+
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
+
 import AppMenuItem from './AppMenuItem.vue';
 
 const isSuperUser = localStorage.getItem('is_superuser') === 'true';
@@ -55,14 +57,28 @@ const loadComment = async () =>{
     }
 }
 
-onMounted(() => {
-  loadLowStock();
-  loadUserIsDeleted();
-  setInterval(loadLowStock, 3000);
-  setInterval(loadUserIsDeleted, 3000);
-  setInterval(loadComment, 3000);
 
+
+let stockTimer = null;
+let deletedTimer = null;
+let commentTimer = null;
+
+onMounted(() => {
+    loadLowStock();
+    loadUserIsDeleted();
+    loadComment();
+
+    stockTimer = setInterval(loadLowStock, 60000);
+    deletedTimer = setInterval(loadUserIsDeleted, 60000);
+    commentTimer = setInterval(loadComment, 30000);
 });
+
+onBeforeUnmount(() => {
+    clearInterval(stockTimer);
+    clearInterval(deletedTimer);
+    clearInterval(commentTimer);
+});
+
 
 // Menu calculé avec badge réactif
 const model = computed(() => {

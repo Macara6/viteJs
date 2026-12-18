@@ -156,7 +156,7 @@ const progress = computed(() => (step.value - 1) / (totalSteps - 1) * 100)
       <!-- HEADER -->
       <div class="text-center mb-8">
         <img
-          src="/demo/bilasol_v5.webp"
+          src="/demo/bila_shop.png"
           class="h-12 mx-auto mb-4 object-contain"
           alt="BilaTech"
         />

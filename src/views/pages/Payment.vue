@@ -174,7 +174,7 @@ const confirmPayment = async ()=>{
       <!-- HEADER -->
       <div class="text-center mb-8">
         <img
-          src="/demo/bila_icon_512.png"
+          src="/demo/bila_shop.png"
           class="h-12 mx-auto mb-4 object-contain"
           alt="BilaTech"
         />

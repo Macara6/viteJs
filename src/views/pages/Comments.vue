@@ -21,9 +21,10 @@ import { onMounted, ref } from 'vue';
 
 
 
-onMounted(() =>{
-    setInterval(getComments, 3000)
-})
+onMounted(() => {
+    getComments();
+});
+
 
  async function getComments() {
   try{

@@ -5,7 +5,10 @@ import { useLayout } from '@/layout/composables/layout';
 import { fetchNotificationForUserAPI, fetchUserById, logoutAPI, markAsReadAPI } from '@/service/Api';
 import Badge from 'primevue/badge';
 import { usePrimeVue } from 'primevue/config';
-import { computed, onMounted, ref } from 'vue';
+
+
+import { computed, onMounted, onBeforeUnmount, ref , watch} from 'vue';
+
 import { useRouter } from 'vue-router';
 
 
@@ -36,17 +39,21 @@ const logout = async () => {
 };
 
 // Récupérer username au montage
+
+let notificationTimer = null;
+
 onMounted(() => {
     username.value = localStorage.getItem('username');
-});
-
-
-onMounted(()=>  {
-    username.value = localStorage.getItem('username');
     fetchUser();
-    setInterval(getNotificationsUser, 3000);
+    getNotificationsUser();
 
+    notificationTimer = setInterval(getNotificationsUser, 30000);
 });
+
+onBeforeUnmount(() => {
+    clearInterval(notificationTimer);
+});
+
 
 async function fetchUser(){
     const userId = localStorage.getItem('id');
@@ -58,19 +65,27 @@ async function fetchUser(){
     }
 }
 
+
 async function getNotificationsUser() {
-    const userId = localStorage.getItem('id')
+    const userId = localStorage.getItem('id');
+
     const response = await fetchNotificationForUserAPI(userId);
-     notifications.value = response;
-      
-    
+
+
+    notifications.value = Array.isArray(response)
+        ? response
+        : Array.isArray(response?.results)
+            ? response.results
+            : [];
 }
 
-const unreadNotificationsCount = computed(()  => {
-    return notifications.value.filter(
-        notification => notification.is_read == false
-    ).length
-})
+
+const unreadNotificationsCount = computed(() => {
+    return notifications.value.filter(n => n.is_read === false).length;
+});
+
+
+
 
 function openShowNotification(){
     showNotificationModal.value = true;
@@ -214,6 +229,7 @@ function notifIcon(notification) {
                             severity="danger"
                             class="topbar-badge"
                         />
+
                     </button>
 
                     <div class="relative">

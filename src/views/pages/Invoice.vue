@@ -996,7 +996,7 @@ onMounted(async () => {
               </div>
  
               <div class="invoice-meta">
-                <div class="invoice-label">FACTURE</div>
+                <div class="invoice-label">FACTURE : {{invoices.find(c => c.id === selectedInvoices)?.invoice_type || 'N/A' }}</div>
  
                 <div class="invoice-detail-row">
                   <span class="detail-label">Date</span>
@@ -1011,7 +1011,14 @@ onMounted(async () => {
                     {{ invoices.find(c => c.id === selectedInvoices)?.client_name || 'N/D' }}
                   </span>
                 </div>
- 
+
+                 <div class="invoice-detail-row">
+                  <span class="detail-label">Type Client</span>
+                  <span class="detail-value">
+                    {{ invoices.find(c => c.id === selectedInvoices)?.client_type || 'N/D' }}
+                  </span>
+                </div>
+
                 <div class="invoice-detail-row">
                   <span class="detail-label">Caissier</span>
                   <span class="detail-value">
@@ -1045,7 +1052,7 @@ onMounted(async () => {
                   <Column field="product_name" header="Produit" style="min-width:160px">
                     <template #body="slotProps">
                       <div class="product-cell">
-                        <span class="font-semibold text-gray-800">{{ slotProps.data.product_name }}</span>
+                        <span class="font-semibold text-gray-800">{{ slotProps.data.product_name }} [{{ slotProps.data.tax_group }}]</span>
                       </div>
                     </template>
                   </Column>
